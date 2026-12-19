@@ -10,7 +10,7 @@
   <header>
     <img src="logo.svg" alt="" width="28" height="28">
     <h1>Vectorisateur</h1>
-    <span class="etape">Version d'essai 0.2</span>
+    <span class="etape">Version d'essai 0.3</span>
     <button id="reset" class="bouton secondaire" disabled title="Vider les images et repartir de zéro">↺ Nouvelle image</button>
   </header>
 
@@ -44,7 +44,35 @@
         <dt>Temps du tracé</dt><dd id="info-temps">—</dd>
       </dl>
       <p id="message" role="status"></p>
-      <button id="exporter" class="bouton" disabled>Enregistrer le SVG</button>
+
+      <h2>Lissage</h2>
+      <div class="segments" role="radiogroup" aria-label="Lissage">
+        <label><input type="radio" name="niveau" value="1"><span>Faible</span></label>
+        <label><input type="radio" name="niveau" value="2" checked><span>Moyen</span></label>
+        <label><input type="radio" name="niveau" value="3"><span>Fort</span></label>
+      </div>
+      <p class="aide">Plus fort = contours plus doux, moins de petits détails.</p>
+
+      <div class="export">
+        <h2>Enregistrer</h2>
+        <label class="champ">Format
+          <select id="format">
+            <option value="svg">SVG – vectoriel</option>
+            <option value="png">PNG – 300 ppp (DTF)</option>
+            <option value="pdf">PDF – vectoriel</option>
+          </select>
+        </label>
+        <label class="champ">Largeur du tirage
+          <span class="unite"><input id="largeur" type="number" min="1" max="200" step="0.5" value="28"> cm</span>
+        </label>
+        <div class="raccourcis">
+          <button type="button" data-cm="10">Poitrine 10</button>
+          <button type="button" data-cm="28">Devant 28</button>
+          <button type="button" data-cm="32">Dos 32</button>
+        </div>
+        <p id="dimensions" class="aide">—</p>
+        <button id="exporter" class="bouton" disabled>Enregistrer en SVG</button>
+      </div>
     </aside>
   </main>
 

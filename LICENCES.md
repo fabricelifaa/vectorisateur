@@ -1,7 +1,7 @@
 # Licences des briques du Vectorisateur
 
 Règle du projet : uniquement des licences qui permettent de donner l'application sans publier son code. Potrace (GPL) est écarté.
-Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (version Windows 64 bits). **Aucune licence GPL, LGPL ou AGPL.**
+Relevé fait le 2026-12-19 (mis à jour pour la version 0.3) avec `cargo tree` (version Windows 64 bits). **Aucune licence GPL, LGPL ou AGPL.**
 
 ## Briques principales
 
@@ -14,13 +14,16 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | image | 0.25.10 | Lecture PNG, JPG, WEBP, BMP | MIT ou Apache 2.0 |
 | tauri-plugin-dialog / rfd | 2.9.0 / 0.18.0 | Fenêtre « Enregistrer sous » de Windows | MIT ou Apache 2.0 / MIT |
 | serde_json | 1.0 | Lecture des réglages | MIT ou Apache 2.0 |
-| resvg | 0.51.0 | Rendu des planches du banc d'essai (outil de travail, pas dans l'application pour l'instant) | MIT ou Apache 2.0 |
-| svg2pdf | — | Export PDF (étape 4, pas encore ajouté) | MIT ou Apache 2.0, à revérifier à l'ajout |
+| resvg / usvg | 0.45.1 | Export PNG (rendu du dessin) | MIT ou Apache 2.0 |
+| tiny-skia | 0.11.4 | Moteur de dessin utilisé par resvg | BSD-3-Clause |
+| svg2pdf / pdf-writer | 0.13.0 / 0.12.1 | Export PDF en vrais tracés | MIT ou Apache 2.0 |
+| png | 0.18.1 | Écriture du PNG avec la résolution 300 ppp | MIT ou Apache 2.0 |
 | NSIS | fourni par Tauri | Fabrication de l'installateur (outil, pas intégré au programme) | zlib |
 
 ## Licences à surveiller (toutes compatibles)
 
 - **MPL 2.0** : cssparser, cssparser-macros, dtoa-short, selectors, option-ext (apportées par Tauri). La MPL ne demande de publier que les modifications faites *dans ces fichiers-là*. Nous ne les modifions pas, donc rien à publier. À citer dans les mentions de l'application.
+- **BSL-1.0** (Boost, en option avec Apache 2.0) : permissive.
 - **Unicode-3.0** (données Unicode, via Tauri), **BSD-2/BSD-3**, **Zlib**, **Unlicense**, **0BSD**, **CC0** : permissives, il suffit de citer.
 
 ## Liste complète
@@ -34,7 +37,10 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | alloc-no-stdlib v3.0.0 | BSD-3-Clause |
 | alloc-stdlib v0.3.0 | BSD-3-Clause |
 | anyhow v1.0.105 | MIT OR Apache-2.0 |
+| arrayref v0.3.9 | BSD-2-Clause |
+| arrayvec v0.7.9 | MIT OR Apache-2.0 |
 | atty v0.2.14 | MIT |
+| base64 v0.22.1 | MIT OR Apache-2.0 |
 | base64 v0.23.1 | MIT OR Apache-2.0 |
 | bitflags v1.3.2 | MIT/Apache-2.0 |
 | bitflags v2.13.2 | MIT OR Apache-2.0 |
@@ -70,6 +76,7 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | darling v0.24.1 | MIT |
 | darling_core v0.24.1 | MIT |
 | darling_macro v0.24.1 | MIT |
+| data-url v0.3.2 | MIT OR Apache-2.0 |
 | deflate v0.8.6 | MIT/Apache-2.0 |
 | deranged v0.5.9 | MIT OR Apache-2.0 |
 | derive_more v2.1.1 | MIT |
@@ -91,6 +98,7 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | fdeflate v0.3.7 | MIT OR Apache-2.0 |
 | flate2 v1.1.11 | MIT OR Apache-2.0 |
 | flo_curves v0.3.1 | Apache-2.0 |
+| float-cmp v0.9.0 | MIT |
 | fnv v1.0.7 | Apache-2.0 / MIT |
 | foldhash v0.2.0 | Zlib |
 | form_urlencoded v1.2.3 | MIT OR Apache-2.0 |
@@ -117,6 +125,7 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | idna_adapter v1.2.2 | Apache-2.0 OR MIT |
 | image v0.23.14 | MIT |
 | image v0.25.10 | MIT OR Apache-2.0 |
+| imagesize v0.13.0 | MIT |
 | image-webp v0.2.5 | MIT OR Apache-2.0 |
 | indexmap v1.9.3 | Apache-2.0 OR MIT |
 | indexmap v2.15.0 | Apache-2.0 OR MIT |
@@ -127,6 +136,7 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | json-patch v5.0.0 | MIT/Apache-2.0 |
 | jsonptr v0.8.2 | MIT OR Apache-2.0 |
 | keyboard-types v0.8.3 | MIT OR Apache-2.0 |
+| kurbo v0.11.3 | Apache-2.0 OR MIT |
 | libc v0.2.191 | MIT OR Apache-2.0 |
 | litemap v0.8.3 | Unicode-3.0 |
 | lock_api v0.4.14 | MIT OR Apache-2.0 |
@@ -146,17 +156,21 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | num-iter v0.1.46 | MIT OR Apache-2.0 |
 | num-rational v0.3.2 | MIT OR Apache-2.0 |
 | num-traits v0.2.19 | MIT OR Apache-2.0 |
+| once_cell v1.21.4 | MIT OR Apache-2.0 |
 | option-ext v0.2.0 | MPL-2.0 |
 | parking_lot v0.12.5 | MIT OR Apache-2.0 |
 | parking_lot_core v0.9.12 | MIT OR Apache-2.0 |
+| pdf-writer v0.12.1 | MIT OR Apache-2.0 |
 | percent-encoding v2.3.2 | MIT OR Apache-2.0 |
 | phf v0.14.0 | MIT |
 | phf_generator v0.14.0 | MIT |
 | phf_macros v0.14.0 | MIT |
 | phf_shared v0.14.0 | MIT |
+| pico-args v0.5.0 | MIT |
 | pin-project-lite v0.2.19 | Apache-2.0 OR MIT |
 | plist v1.10.5 | MIT |
 | png v0.16.8 | MIT OR Apache-2.0 |
+| png v0.17.16 | MIT OR Apache-2.0 |
 | png v0.18.1 | MIT OR Apache-2.0 |
 | potential_utf v0.1.6 | Unicode-3.0 |
 | powerfmt v0.2.1 | MIT OR Apache-2.0 |
@@ -172,9 +186,13 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | regex v1.13.2 | MIT OR Apache-2.0 |
 | regex-automata v0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax v0.8.12 | MIT OR Apache-2.0 |
+| resvg v0.45.1 | Apache-2.0 OR MIT |
 | rfd v0.18.0 | MIT |
+| rgb v0.8.53 | MIT |
 | roots v0.0.6 | BSD-2-Clause |
+| roxmltree v0.20.0 | MIT OR Apache-2.0 |
 | rustc-hash v2.1.5 | Apache-2.0 OR MIT |
+| ryu v1.0.23 | Apache-2.0 OR BSL-1.0 |
 | same-file v1.0.6 | Unlicense/MIT |
 | schemars v0.8.22 | MIT |
 | schemars_derive v0.8.22 | MIT |
@@ -197,12 +215,16 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | servo_arc v0.5.0 | MIT OR Apache-2.0 |
 | sha2 v0.11.3 | MIT OR Apache-2.0 |
 | simd-adler32 v0.3.10 | MIT |
+| simplecss v0.2.2 | Apache-2.0 OR MIT |
 | siphasher v1.0.5 | MIT OR Apache-2.0 |
 | smallvec v1.16.7 | MIT OR Apache-2.0 |
 | stable_deref_trait v1.2.1 | MIT OR Apache-2.0 |
+| strict-num v0.1.1 | MIT |
 | string_cache v0.11.0 | MIT OR Apache-2.0 |
 | strsim v0.11.1 | MIT |
 | strsim v0.8.0 | MIT |
+| svg2pdf v0.13.0 | MIT OR Apache-2.0 |
+| svgtypes v0.15.3 | Apache-2.0 OR MIT |
 | syn v2.0.119 | MIT OR Apache-2.0 |
 | syn v3.0.10 | MIT OR Apache-2.0 |
 | synstructure v0.14.0 | MIT |
@@ -223,6 +245,8 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | time v0.3.55 | MIT OR Apache-2.0 |
 | time-core v0.1.9 | MIT OR Apache-2.0 |
 | time-macros v0.2.32 | MIT OR Apache-2.0 |
+| tiny-skia v0.11.4 | BSD-3-Clause |
+| tiny-skia-path v0.11.4 | BSD-3-Clause |
 | tinystr v0.8.5 | Unicode-3.0 |
 | tokio v1.54.2 | MIT |
 | toml v1.2.3+spec-1.1.0 | MIT OR Apache-2.0 |
@@ -236,11 +260,12 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | unicode-width v0.1.14 | MIT OR Apache-2.0 |
 | url v2.5.9 | MIT OR Apache-2.0 |
 | urlpattern v0.6.0 | MIT |
+| usvg v0.45.1 | Apache-2.0 OR MIT |
 | utf_types v1.0.0 | Apache-2.0 OR MIT |
 | utf8_iter v1.1.0 | Apache-2.0 OR MIT |
 | uuid v1.29.3 | Apache-2.0 OR MIT |
 | vec_map v0.8.2 | MIT/Apache-2.0 |
-| vectorisateur v0.2.0 (E:\Documents\fab2dev\voodooengine\src-tauri) | MIT OR Apache-2.0 |
+| vectorisateur v0.3.0 (E:\Documents\fab2dev\voodooengine\src-tauri) | MIT OR Apache-2.0 |
 | visioncortex v0.8.10 | MIT OR Apache-2.0 |
 | vtracer v0.6.5 | MIT OR Apache-2.0 |
 | walkdir v2.5.1 | Unlicense/MIT |
@@ -271,6 +296,7 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (
 | winnow v1.0.5 | MIT |
 | writeable v0.6.4 | Unicode-3.0 |
 | wry v0.58.2 | Apache-2.0 OR MIT |
+| xmlwriter v0.1.0 | MIT |
 | yoke v0.8.4 | Unicode-3.0 |
 | yoke-derive v0.8.4 | Unicode-3.0 |
 | zerofrom v0.1.8 | Unicode-3.0 |

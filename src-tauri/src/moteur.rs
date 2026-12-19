@@ -40,6 +40,12 @@ pub struct Reglages {
     pub zones_unies: bool,
     /// Formes empilées (true) ou découpées avec de vrais trous (false).
     pub empile: bool,
+    /// Passes de lissage qui respecte les bords (filtre bilatéral), 0 = aucune.
+    pub bilateral: u32,
+    /// Écart de couleur (0-255) sous lequel deux points sont lissés ensemble.
+    pub bilateral_couleur: f32,
+    /// Longueur minimale d'un segment de courbe (plus grand = courbes plus souples).
+    pub longueur: f64,
 }
 
 impl Default for Reglages {
@@ -58,6 +64,21 @@ impl Default for Reglages {
             parasite: 0.004,
             zones_unies: true,
             empile: true,
+            bilateral: 1,
+            bilateral_couleur: 24.0,
+            longueur: 4.0,
+        }
+    }
+}
+
+impl Reglages {
+    /// Réglages pour un niveau de lissage : 1 = faible, 2 = moyen (défaut), 3 = fort.
+    pub fn niveau(n: u8) -> Self {
+        let base = Self::default();
+        match n {
+            1 => Self { bilateral: 0, lissage: 0.5, taches: 1.5, ..base },
+            3 => Self { bilateral: 2, bilateral_couleur: 28.0, lissage: 0.7, taches: 3.0, coins: 90, longueur: 6.0, ecart_couleurs: 15, ..base },
+            _ => base,
         }
     }
 }
@@ -75,7 +96,11 @@ pub struct Resultat {
 }
 
 /// Agrandit et lisse l'image. Renvoie l'image préparée et le facteur appliqué.
-pub fn preparer(img: RgbaImage, r: &Reglages) -> (RgbaImage, u32) {
+pub fn preparer(mut img: RgbaImage, r: &Reglages) -> (RgbaImage, u32) {
+    // Lissage qui respecte les bords, fait à la taille d'origine (plus rapide).
+    for _ in 0..r.bilateral {
+        img = bilateral(&img, 2, 1.5, r.bilateral_couleur);
+    }
     let (l, h) = img.dimensions();
     let cote = l.max(h).max(1);
     let facteur = if r.cote_cible == 0 {
@@ -147,7 +172,7 @@ pub fn tracer(octets: &[u8], r: &Reglages) -> Result<Resultat, String> {
     }
     config.filter_speckle = ((r.taches * facteur as f32).round() as usize).max(1);
     config.corner_threshold = r.coins;
-    config.length_threshold = 4.0;
+    config.length_threshold = r.longueur;
     config.path_precision = Some(1);
 
     let svg = vtracer::convert(image_couleur, config)?;
@@ -178,4 +203,50 @@ fn remettre_a_taille(svg: &str, l: u32, h: u32, lp: u32, hp: u32) -> String {
         }
         None => svg.to_string(),
     }
+}
+
+/// Filtre bilatéral : chaque point devient la moyenne de ses voisins proches
+/// *et de couleur proche*. Le grain s'efface dans les zones, les contours restent nets.
+pub fn bilateral(img: &RgbaImage, rayon: i32, sigma_espace: f32, sigma_couleur: f32) -> RgbaImage {
+    let (l, h) = (img.width() as i32, img.height() as i32);
+    let mut poids_espace = Vec::new();
+    for dy in -rayon..=rayon {
+        for dx in -rayon..=rayon {
+            poids_espace.push((-((dx * dx + dy * dy) as f32) / (2.0 * sigma_espace * sigma_espace)).exp());
+        }
+    }
+    let table_couleur: Vec<f32> = (0..=765 * 765 / 3)
+        .map(|d2| (-(d2 as f32) / (2.0 * sigma_couleur * sigma_couleur)).exp())
+        .collect();
+    let src = img.as_raw();
+    let mut sortie = img.clone();
+    let dst: &mut [u8] = &mut sortie;
+    for y in 0..h {
+        for x in 0..l {
+            let i = ((y * l + x) * 4) as usize;
+            let c = [src[i] as i32, src[i + 1] as i32, src[i + 2] as i32];
+            let mut acc = [0.0f32; 4];
+            let mut somme = 0.0f32;
+            let mut k = 0;
+            for dy in -rayon..=rayon {
+                let yy = (y + dy).clamp(0, h - 1);
+                for dx in -rayon..=rayon {
+                    let xx = (x + dx).clamp(0, l - 1);
+                    let j = ((yy * l + xx) * 4) as usize;
+                    let d = [src[j] as i32 - c[0], src[j + 1] as i32 - c[1], src[j + 2] as i32 - c[2]];
+                    let d2 = ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / 3) as usize;
+                    let w = poids_espace[k] * table_couleur[d2.min(table_couleur.len() - 1)];
+                    k += 1;
+                    for n in 0..4 {
+                        acc[n] += w * src[j + n] as f32;
+                    }
+                    somme += w;
+                }
+            }
+            for n in 0..4 {
+                dst[i + n] = (acc[n] / somme).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    sortie
 }

@@ -17,7 +17,7 @@ const VUE: u32 = 420;
 /// Rend le SVG à l'échelle « echelle » (par rapport à l'image d'origine), en ne
 /// gardant que la zone (x, y, l, h) donnée en pixels d'origine.
 fn rendu_svg(svg: &str, echelle: f32, x: u32, y: u32, l: u32, h: u32) -> RgbaImage {
-    let arbre = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default(), &resvg::usvg::Resolvers::default()).unwrap();
+    let arbre = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).unwrap();
     let (lp, hp) = ((l as f32 * echelle).round() as u32, (h as f32 * echelle).round() as u32);
     let mut pix = resvg::tiny_skia::Pixmap::new(lp, hp).unwrap();
     pix.fill(resvg::tiny_skia::Color::WHITE);
@@ -28,8 +28,10 @@ fn rendu_svg(svg: &str, echelle: f32, x: u32, y: u32, l: u32, h: u32) -> RgbaIma
 
 fn lire_variante(spec: &str) -> (String, Reglages) {
     let (nom, reste) = spec.split_once(':').unwrap_or((spec, ""));
-    let mut json = serde_json::to_value(Reglages::default()).unwrap();
-    for paire in reste.split(',').filter(|p| !p.is_empty()) {
+    // « niveau=N » choisit d'abord le niveau de lissage, les autres clés le modifient.
+    let niveau = reste.split(',').find_map(|p| p.strip_prefix("niveau=")).and_then(|v| v.parse().ok()).unwrap_or(2);
+    let mut json = serde_json::to_value(Reglages::niveau(niveau)).unwrap();
+    for paire in reste.split(',').filter(|p| !p.is_empty() && !p.starts_with("niveau=")) {
         let (k, v) = paire.split_once('=').expect("cle=valeur");
         let val: serde_json::Value = serde_json::from_str(v).unwrap_or(serde_json::Value::String(v.into()));
         json[k] = val;
