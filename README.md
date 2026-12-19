@@ -1,4 +1,8 @@
-# Vectorisateur
+<p align="center">
+  <img src="icone/A-courbe.svg" width="112" height="112" alt="Logo du Vectorisateur : une courbe blanche et ses poignées rouges sur fond sombre">
+</p>
+
+<h1 align="center">Vectorisateur</h1>
 
 Petite application Windows gratuite qui transforme une image (logo, dessin, image d'anime) en **dessin vectoriel**, net à n'importe quelle taille.
 
@@ -6,13 +10,13 @@ Petite application Windows gratuite qui transforme une image (logo, dessin, imag
 - Installateur d'environ 2 Mo, sans droits d'administrateur.
 - Windows 10 et 11, 64 bits.
 
-> Version actuelle : **0.4 (version d'essai)**. Tracé, choix du lissage, agrandissement par IA (module optionnel) et exports SVG, PNG et PDF à la taille de l'image d'origine fonctionnent. Le retrait du fond, l'aperçu sur t-shirt et la palette modifiable arrivent dans les étapes suivantes.
+> Version actuelle : **0.5 (version d'essai)**. Tracé, choix du lissage, choix des couleurs (pastilles), agrandissement par IA (module optionnel) et exports SVG, PNG et PDF à la taille de l'image d'origine fonctionnent. Le retrait du fond et l'aperçu sur t-shirt arrivent dans les étapes suivantes.
 
 ---
 
 ## Installer
 
-1. Double-cliquer sur `Vectorisateur_0.4.2_x64-setup.exe` (dossier `livraison`).
+1. Double-cliquer sur `Vectorisateur_0.5.0_x64-setup.exe` (dossier `livraison`).
 2. Windows affichera sans doute **« Windows a protégé votre ordinateur »** : l'application n'a pas de signature payante. Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 
@@ -28,15 +32,20 @@ Pour désinstaller : Paramètres de Windows → Applications → Vectorisateur �
 2. L'original s'affiche à gauche, le résultat vectorisé à droite. Le damier montre les zones transparentes.
 3. À droite, on lit :
    - **Type détecté** : *Logo / aplats* (peu de couleurs franches) ou *Illustration* (beaucoup de nuances). L'application choisit seule la bonne méthode.
-   - **Couleurs** : le nombre de couleurs du résultat (utile en sérigraphie ou en flocage, où chaque couleur coûte un passage).
+   - **Couleurs** : le nombre de couleurs gardées sur le nombre trouvé (« 46 sur 48 »).
    - **Formes** et **temps du tracé**.
 4. **Lissage** : *Faible*, *Moyen* (par défaut) ou *Fort*. Plus fort = contours plus doux et moins de petites taches, au prix de quelques petits détails. Le résultat se met à jour tout seul.
-5. **Agrandissement IA** (section repliable, en option) : voir plus bas.
-6. **Enregistrer** :
+5. **Couleurs** : une pastille par couleur du résultat (jusqu'à 48 pour une illustration). Au survol, la pastille donne sa teinte et la part de l'image qu'elle couvre.
+   - **Un clic retire la couleur** : ses zones prennent la couleur restante la plus proche, et l'image est retracée. La pastille apparaît barrée.
+   - **Un autre clic la remet.** « Remettre toutes les couleurs » annule tous les retraits.
+   - Changer de lissage ou d'IA remet toutes les couleurs (elles changent un peu d'un réglage à l'autre).
+   - Attention au **fond** : le retirer le remplace par la couleur restante la plus proche (souvent le noir), il ne devient pas transparent.
+6. **Agrandissement IA** (section repliable, en option) : voir plus bas.
+7. **Enregistrer** :
    - **Format** : *SVG* (vectoriel, pour les logiciels de dessin), *PNG* (image) ou *PDF* (vectoriel).
    - Le fichier garde **la taille de l'image d'origine** (par exemple 735 × 1 002 pixels). Le SVG et le PDF étant vectoriels, ils peuvent ensuite être agrandis sans perte dans le logiciel d'impression.
    - **« Enregistrer en … »** ouvre la fenêtre « Enregistrer sous » de Windows. Une notification confirme l'enregistrement et indique où se trouve le fichier.
-7. **« ↺ Nouvelle image »** (en haut à droite) vide la fenêtre pour repartir de zéro.
+8. **« ↺ Nouvelle image »** (en haut à droite) vide la fenêtre pour repartir de zéro.
 
 Le SVG et le PDF s'ouvrent dans Chrome, Edge, Firefox, Inkscape, Illustrator, Affinity, etc. Le PDF est mis en page à 96 points par pouce (une image de 736 pixels donne une page de 19,5 cm, comme l'outil de Printoclock).
 
@@ -67,25 +76,30 @@ Le modèle choisi se télécharge **une seule fois**, à la demande (environ 44 
 1. **Préparation.** Un lissage qui respecte les bords (filtre bilatéral) efface le grain à l'intérieur des zones sans toucher aux contours. Puis une petite image est agrandie (jusqu'à environ 1 600 pixels de côté) puis très légèrement lissée. Ainsi le tracé ne suit plus l'escalier des pixels et les défauts du JPG s'effacent.
 2. **Choix de la méthode.**
    - *Logo / aplats* : l'application retrouve les vraies couleurs du dessin en les mesurant comme l'œil les perçoit (espace de couleurs Lab), en ignorant les mélanges des bords. Chaque point prend ensuite la couleur franche la plus proche : pas de liseré gris, bords placés au demi-pixel.
-   - *Illustration* : les nuances sont gardées par le moteur de tracé, pour ne pas perdre les yeux, la bouche ou les ombres.
-3. **Tracé** avec VTracer, puis remise à la taille de l'image d'origine.
+   - *Illustration* :
+     - **Traits à part** : les traits sombres et fins (contour des yeux, mèches) sont repérés, effacés de l'image des couleurs, puis tracés à part et posés par-dessus. Ils restent nets au lieu de se fondre dans les taches de couleur.
+     - **Palette de 48 couleurs au plus**, où les petites zones distinctes (bouche, nez) comptent davantage, pour qu'elles obtiennent leur propre couleur.
+3. **Lissage des contours.** Une fois les couleurs fixées, chaque point prend la couleur la plus présente autour de lui : les petites bosses et les marches d'escalier le long des bords disparaissent (1, 2 ou 3 passes selon le niveau de lissage).
+4. **Tracé** avec VTracer, puis remise à la taille de l'image d'origine.
 
 Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 formes, 1,7 s (la référence Printoclock donne 3 couleurs et 76 formes).
 
-## Limites connues (version 0.4)
+## Limites connues (version 0.5)
 
 | Point | Objectif du cahier | Mesuré aujourd'hui |
 | --- | --- | --- |
 | Poids de l'installateur | < 15 Mo | **2,2 Mo** ✔ (module d'IA à part, à la demande) |
 | Ouverture | < 2 s | 0,1 s ✔, mais ~27 s la toute première fois (antivirus) |
 | Logo ~1 000 × 1 000 | aperçu < 1 s | **1,8 s** ✘ (à accélérer) |
-| Illustration 735 × 1 002 (lissage moyen) | — | 4,2 s, 7 500 formes, SVG de 3,2 Mo |
+| Illustration 735 × 1 002 (lissage moyen) | — | 3,8 s, 5 860 formes, SVG de 2,8 Mo (0.4 : 4,2 s, 7 460 formes, 3,2 Mo) |
 | Taille des exports | taille d'origine | **exacte** (735 × 1 002 px vérifiés sur PNG et SVG) ✔ |
 
 - **IA mesurée sur un seul PC** (RTX 4060) : 1,3 à 3,8 s par image avec la carte graphique ; **23 s** pour le logo 736 × 736 sur le processeur seul (i7 8 cœurs). Sur un vrai PC modeste, le temps n'a pas été mesuré : sans carte graphique, compter probablement bien plus.
 - Le choix automatique *aplats / illustration* n'a été réglé que sur deux images. Il sera vérifié sur la série d'essais de 20 images.
 - Le fond de l'image est gardé (il n'est pas encore rendu transparent) : l'option « retirer le fond » vient à l'étape 2.
-- Pas encore de palette modifiable, d'aperçu sur t-shirt, d'alerte « détails trop fins », ni de version anglaise.
+- Les traits et la palette des illustrations ont été réglés sur **une seule image d'anime**, aux traits doux : à vérifier sur des images aux traits noirs francs (série d'essais).
+- Avec le lissage *Moyen*, la bouche de l'image d'essai est simplifiée en deux petits traits ; *Faible* garde mieux sa forme.
+- Pas encore d'aperçu sur t-shirt, d'alerte « détails trop fins », ni de version anglaise.
 - Le fond est exporté tel quel dans le PNG : tant que le retrait du fond n'existe pas, un fond blanc ou gris s'imprimera.
 - Les photos ne sont pas le but de l'application : elles perdent leur réalisme une fois vectorisées.
 
@@ -130,7 +144,8 @@ cargo run --release --example banc -- ../essais/sorties ../essais/etalons/file-2
 | --- | --- |
 | `ui/` | La fenêtre : `index.html`, `style.css`, `main.js` (sans framework) |
 | `src-tauri/src/moteur.rs` | Préparation de l'image, choix de la méthode, appel de VTracer |
-| `src-tauri/src/couleurs.rs` | Réduction des couleurs en Lab, retrait des couleurs de bord |
+| `src-tauri/src/couleurs.rs` | Réduction des couleurs en Lab, retrait des couleurs de bord, lissage des contours |
+| `src-tauri/src/traits.rs` | Traits de contour des illustrations : repérage, effacement, couche à part |
 | `src-tauri/src/export.rs` | Exports SVG, PNG et PDF à la taille d'origine |
 | `src-tauri/src/ia.rs` | Module d'IA : téléchargement vérifié, détection du PC, profils, agrandissement |
 | `src-tauri/src/lib.rs` | Commandes appelées par la fenêtre (tracer, enregistrer) |

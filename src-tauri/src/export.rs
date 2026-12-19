@@ -24,7 +24,11 @@ pub fn png(svg: &str) -> Result<Vec<u8>, String> {
     let lp = t.size().width().round().max(1.0) as u32;
     let hp = t.size().height().round().max(1.0) as u32;
     let mut pix = resvg::tiny_skia::Pixmap::new(lp, hp).ok_or("Taille d'image trop grande")?;
-    resvg::render(&t, resvg::tiny_skia::Transform::identity(), &mut pix.as_mut());
+    resvg::render(
+        &t,
+        resvg::tiny_skia::Transform::identity(),
+        &mut pix.as_mut(),
+    );
 
     // tiny-skia garde les couleurs « prémultipliées » : on les remet en couleurs normales.
     let mut rgba = Vec::with_capacity((lp * hp * 4) as usize);
@@ -47,6 +51,10 @@ pub fn png(svg: &str) -> Result<Vec<u8>, String> {
 /// PDF de vrais tracés vectoriels, page aux proportions de l'image d'origine.
 pub fn pdf(svg: &str) -> Result<Vec<u8>, String> {
     let t = arbre(svg)?;
-    svg2pdf::to_pdf(&t, svg2pdf::ConversionOptions::default(), svg2pdf::PageOptions { dpi: PPP_PDF })
-        .map_err(|e| format!("Export PDF impossible : {e}"))
+    svg2pdf::to_pdf(
+        &t,
+        svg2pdf::ConversionOptions::default(),
+        svg2pdf::PageOptions { dpi: PPP_PDF },
+    )
+    .map_err(|e| format!("Export PDF impossible : {e}"))
 }

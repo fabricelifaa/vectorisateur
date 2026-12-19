@@ -133,7 +133,9 @@ pub enum Profil {
 
 #[cfg(windows)]
 pub fn machine() -> Machine {
-    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
+    use windows::Win32::Graphics::Dxgi::{
+        CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE,
+    };
     use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
     let mut carte = String::from("aucune carte graphique détectée");
@@ -144,13 +146,19 @@ pub fn machine() -> Machine {
             let mut i = 0;
             while let Ok(adaptateur) = fabrique.EnumAdapters1(i) {
                 i += 1;
-                let Ok(desc) = adaptateur.GetDesc1() else { continue };
+                let Ok(desc) = adaptateur.GetDesc1() else {
+                    continue;
+                };
                 if desc.Flags & (DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32) != 0 {
                     continue; // « carte » logicielle de Windows : à ignorer
                 }
                 let mo = desc.DedicatedVideoMemory as u64 / (1024 * 1024);
                 if !trouvee || mo > video {
-                    let fin = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+                    let fin = desc
+                        .Description
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(desc.Description.len());
                     carte = String::from_utf16_lossy(&desc.Description[..fin]);
                     video = mo;
                     trouvee = true;
@@ -158,19 +166,31 @@ pub fn machine() -> Machine {
             }
         }
     }
-    let mut etat = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
-    let memoire = unsafe { GlobalMemoryStatusEx(&mut etat) }.map(|_| etat.ullTotalPhys / (1024 * 1024)).unwrap_or(0);
+    let mut etat = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    let memoire = unsafe { GlobalMemoryStatusEx(&mut etat) }
+        .map(|_| etat.ullTotalPhys / (1024 * 1024))
+        .unwrap_or(0);
     Machine {
         carte,
         memoire_video_mo: video,
         memoire_mo: memoire,
-        coeurs: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2),
+        coeurs: std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(2),
     }
 }
 
 #[cfg(not(windows))]
 pub fn machine() -> Machine {
-    Machine { carte: "inconnue".into(), memoire_video_mo: 0, memoire_mo: 0, coeurs: 2 }
+    Machine {
+        carte: "inconnue".into(),
+        memoire_video_mo: 0,
+        memoire_mo: 0,
+        coeurs: 2,
+    }
 }
 
 impl Machine {
@@ -210,8 +230,20 @@ pub struct Parametres {
 
 pub fn parametres(profil: Profil, machine: &Machine) -> Parametres {
     match profil {
-        Profil::Puissant => Parametres { tuile: 0, fils: "1:2:2".into(), processeur: false, cote_max: 1600, esrgan_complet: true },
-        Profil::Moyen => Parametres { tuile: 200, fils: "1:1:1".into(), processeur: false, cote_max: 1200, esrgan_complet: false },
+        Profil::Puissant => Parametres {
+            tuile: 0,
+            fils: "1:2:2".into(),
+            processeur: false,
+            cote_max: 1600,
+            esrgan_complet: true,
+        },
+        Profil::Moyen => Parametres {
+            tuile: 200,
+            fils: "1:1:1".into(),
+            processeur: false,
+            cote_max: 1200,
+            esrgan_complet: false,
+        },
         Profil::Modeste => Parametres {
             // Petite carte : tuiles de 64 px (peu de mémoire vidéo). Processeur seul :
             // la mémoire vive suffit pour des tuiles de 192 px, nettement plus rapides.
@@ -233,7 +265,9 @@ pub fn parametres(profil: Profil, machine: &Machine) -> Parametres {
 /// Le module est-il installé (tous les fichiers présents) ?
 pub fn installe(dossier: &Path, m: Modele) -> bool {
     let s = source(m);
-    s.fichiers.iter().all(|f| dossier.join(s.dossier).join(f).is_file())
+    s.fichiers
+        .iter()
+        .all(|f| dossier.join(s.dossier).join(f).is_file())
 }
 
 /// Télécharge (curl.exe de Windows), vérifie l'empreinte, extrait (tar.exe de
@@ -246,9 +280,14 @@ pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
     std::fs::create_dir_all(&temp).map_err(|e| e.to_string())?;
     let zip = temp.join("archive.zip");
 
-    let sortie = sans_console(Command::new("curl.exe").args(["-L", "--fail", "--silent", "--show-error", "-o"]).arg(&zip).arg(s.url))
-        .output()
-        .map_err(|e| format!("Téléchargement impossible (curl) : {e}"))?;
+    let sortie = sans_console(
+        Command::new("curl.exe")
+            .args(["-L", "--fail", "--silent", "--show-error", "-o"])
+            .arg(&zip)
+            .arg(s.url),
+    )
+    .output()
+    .map_err(|e| format!("Téléchargement impossible (curl) : {e}"))?;
     if !sortie.status.success() {
         return Err(format!(
             "Téléchargement impossible. Vérifie la connexion à internet. ({})",
@@ -257,7 +296,10 @@ pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
     }
 
     let octets = std::fs::read(&zip).map_err(|e| e.to_string())?;
-    let empreinte: String = Sha256::digest(&octets).iter().map(|b| format!("{b:02x}")).collect();
+    let empreinte: String = Sha256::digest(&octets)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     if empreinte != s.sha256 {
         let _ = std::fs::remove_dir_all(&temp);
         return Err("Le fichier téléchargé n'est pas celui attendu (empreinte différente) : il a été effacé.".into());
@@ -265,11 +307,20 @@ pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
 
     let extrait = temp.join("x");
     std::fs::create_dir_all(&extrait).map_err(|e| e.to_string())?;
-    let sortie = sans_console(Command::new("tar.exe").arg("-xf").arg(&zip).arg("-C").arg(&extrait))
-        .output()
-        .map_err(|e| format!("Décompression impossible (tar) : {e}"))?;
+    let sortie = sans_console(
+        Command::new("tar.exe")
+            .arg("-xf")
+            .arg(&zip)
+            .arg("-C")
+            .arg(&extrait),
+    )
+    .output()
+    .map_err(|e| format!("Décompression impossible (tar) : {e}"))?;
     if !sortie.status.success() {
-        return Err(format!("Décompression impossible : {}", String::from_utf8_lossy(&sortie.stderr).trim()));
+        return Err(format!(
+            "Décompression impossible : {}",
+            String::from_utf8_lossy(&sortie.stderr).trim()
+        ));
     }
 
     let _ = std::fs::remove_dir_all(&cible);
@@ -277,7 +328,8 @@ pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
         let de = extrait.join(format!("{}{}", s.racine, f));
         let vers = cible.join(f);
         std::fs::create_dir_all(vers.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::copy(&de, &vers).map_err(|e| format!("Fichier manquant dans l'archive : {f} ({e})"))?;
+        std::fs::copy(&de, &vers)
+            .map_err(|e| format!("Fichier manquant dans l'archive : {f} ({e})"))?;
     }
     let _ = std::fs::remove_dir_all(&temp);
     if installe(dossier, m) {
@@ -342,13 +394,23 @@ pub fn agrandir(
     // L'IA reçoit une image sans transparence : avec un canal de transparence,
     // le modèle léger de Real-ESRGAN rend une image entièrement transparente
     // (constaté le 2026-12-19). La transparence d'origine est remise ensuite.
-    image::DynamicImage::ImageRgba8(img.clone()).to_rgb8().save(&entree).map_err(|e| e.to_string())?;
+    image::DynamicImage::ImageRgba8(img.clone())
+        .to_rgb8()
+        .save(&entree)
+        .map_err(|e| e.to_string())?;
     let transparente = img.pixels().any(|px| px[3] < 255);
 
     // Essais successifs : réglages du profil, puis plus économes.
     let mut essais: Vec<(u32, bool)> = vec![(p.tuile, p.processeur)];
     if !p.processeur {
-        essais.push((if p.tuile == 0 { 128 } else { (p.tuile / 2).max(32) }, false));
+        essais.push((
+            if p.tuile == 0 {
+                128
+            } else {
+                (p.tuile / 2).max(32)
+            },
+            false,
+        ));
         if m == Modele::Cugan {
             essais.push((64, true));
         }
@@ -357,17 +419,28 @@ pub fn agrandir(
     for (tuile, cpu) in essais {
         let _ = std::fs::remove_file(&sortie);
         let mut c = Command::new(base.join(s.exe));
-        c.current_dir(&base).arg("-i").arg(&entree).arg("-o").arg(&sortie).args(["-t", &tuile.to_string(), "-j", &p.fils]);
+        c.current_dir(&base)
+            .arg("-i")
+            .arg(&entree)
+            .arg("-o")
+            .arg(&sortie)
+            .args(["-t", &tuile.to_string(), "-j", &p.fils]);
         match m {
             Modele::Esrgan => {
-                let nom = if p.esrgan_complet { "realesrgan-x4plus-anime" } else { "realesr-animevideov3" };
+                let nom = if p.esrgan_complet {
+                    "realesrgan-x4plus-anime"
+                } else {
+                    "realesr-animevideov3"
+                };
                 // x4plus-anime n'existe qu'en ×4 : on le réduit ensuite à ×2.
                 let echelle = if p.esrgan_complet { "4" } else { "2" };
-                c.args(["-n", nom, "-s", echelle, "-m"]).arg(base.join("models"));
+                c.args(["-n", nom, "-s", echelle, "-m"])
+                    .arg(base.join("models"));
             }
             Modele::Cugan => {
                 // « conservative » : retouche le moins possible le dessin.
-                c.args(["-s", "2", "-n", "0", "-m"]).arg(base.join("models-se"));
+                c.args(["-s", "2", "-n", "0", "-m"])
+                    .arg(base.join("models-se"));
                 if cpu {
                     c.args(["-g", "-1"]);
                 }
@@ -379,7 +452,12 @@ pub fn agrandir(
                 let _ = std::fs::remove_dir_all(&travail);
                 let (l2, h2) = (img.width() * 2, img.height() * 2);
                 if grand.dimensions() != (l2, h2) {
-                    grand = image::imageops::resize(&grand, l2, h2, image::imageops::FilterType::Triangle);
+                    grand = image::imageops::resize(
+                        &grand,
+                        l2,
+                        h2,
+                        image::imageops::FilterType::Triangle,
+                    );
                 }
                 // Remet la transparence d'origine (agrandie simplement), ou une image opaque.
                 if !transparente {
@@ -387,19 +465,32 @@ pub fn agrandir(
                         g[3] = 255;
                     }
                 } else {
-                    let alpha = image::imageops::resize(img, l2, h2, image::imageops::FilterType::CatmullRom);
+                    let alpha = image::imageops::resize(
+                        img,
+                        l2,
+                        h2,
+                        image::imageops::FilterType::CatmullRom,
+                    );
                     for (g, a) in grand.pixels_mut().zip(alpha.pixels()) {
                         g[3] = a[3];
                     }
                 }
                 return Ok(Some(grand));
             }
-            Ok(o) => derniere_erreur = String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("").to_string(),
+            Ok(o) => {
+                derniere_erreur = String::from_utf8_lossy(&o.stderr)
+                    .lines()
+                    .last()
+                    .unwrap_or("")
+                    .to_string()
+            }
             Err(e) => derniere_erreur = e.to_string(),
         }
     }
     let _ = std::fs::remove_dir_all(&travail);
-    Err(format!("L'IA n'a pas pu agrandir l'image (carte graphique non compatible ?). {derniere_erreur}"))
+    Err(format!(
+        "L'IA n'a pas pu agrandir l'image (carte graphique non compatible ?). {derniere_erreur}"
+    ))
 }
 
 /// Dossier du module dans les données de l'application.

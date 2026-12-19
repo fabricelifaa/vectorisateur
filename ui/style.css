@@ -83,3 +83,13 @@ details .aide { margin: 0; }
 /* La colonne défile au lieu de comprimer ses éléments (sinon la rangée
    Faible / Moyen / Fort était écrasée à 0 px quand la section IA est ouverte). */
 aside > * { flex-shrink: 0; }
+
+/* Pastilles de couleur : un clic retire la couleur, un autre la remet. */
+#bloc-couleurs { display: flex; flex-direction: column; gap: 8px; }
+#bloc-couleurs h2 { margin: 0; }
+.pastilles { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.pastille { aspect-ratio: 1; padding: 0; border: 1px solid color-mix(in srgb, var(--texte) 25%, transparent); border-radius: 4px; cursor: pointer; position: relative; }
+.pastille:hover { transform: scale(1.12); }
+.pastille:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pastille[aria-pressed="false"] { opacity: 0.3; }
+.pastille[aria-pressed="false"]::after { content: ""; position: absolute; inset: 45% -2px auto; height: 2px; background: var(--accent); transform: rotate(-45deg); }

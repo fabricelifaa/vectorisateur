@@ -9,6 +9,7 @@ let fichierCourant = null;
 let resultat = null; // dernier tracé reçu
 let nomCourant = "dessin";
 let urlOriginal = null;
+let retirees = new Set(); // couleurs retirées par un clic sur leur pastille
 let numeroTrace = 0; // pour ignorer un tracé dépassé (nouvelle image, autre lissage)
 
 const niveau = () => document.querySelector("input[name=niveau]:checked").value;
@@ -46,14 +47,22 @@ async function tracer() {
     const ia = iaActive();
     if (ia) montrerMessage("Agrandissement par l’IA puis tracé…");
     const r = await invoke("vectoriser", octets, {
-      headers: { niveau: niveau(), ia: ia || "aucune", economie: $("economie").checked ? "modeste" : "auto" },
+      headers: {
+        niveau: niveau(),
+        ia: ia || "aucune",
+        economie: $("economie").checked ? "modeste" : "auto",
+        retirees: [...retirees].join(","),
+      },
     });
     if (numero !== numeroTrace) return; // dépassé entre-temps
     resultat = r;
     $("cadre-resultat").innerHTML = r.svg;
     $("info-taille").textContent = `${r.largeur} × ${r.hauteur} px`;
     $("info-mode").textContent = r.mode === "aplats" ? "Logo / aplats" : "Illustration";
-    $("info-couleurs").textContent = r.couleurs.length ? String(r.couleurs.length) : "nuances libres";
+    $("info-couleurs").textContent = r.palette.length
+      ? (r.couleurs.length < r.palette.length ? `${r.couleurs.length} sur ${r.palette.length}` : String(r.couleurs.length))
+      : "nuances libres";
+    montrerPastilles(r.palette);
     $("info-formes").textContent = r.formes.toLocaleString("fr-FR");
     $("info-temps").textContent = `${(r.millisecondes / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} s`;
     $("info-ia").textContent = r.ia || "—";
@@ -77,6 +86,8 @@ function vider() {
   $("cadre-original").innerHTML = "";
   $("cadre-resultat").innerHTML = "";
   $("cadre-resultat").classList.remove("attente");
+  retirees = new Set();
+  montrerPastilles([]);
   for (const id of ["info-taille", "info-mode", "info-couleurs", "info-formes", "info-temps", "info-ia"]) $(id).textContent = "—";
   $("exporter").disabled = true;
   $("choisir").value = ""; // permet de rechoisir le même fichier
@@ -91,8 +102,45 @@ $("reset").addEventListener("click", () => {
   $("reset").disabled = true;
 });
 
-// Lissage : retracer l'image en cours avec le nouveau niveau.
-document.querySelectorAll("input[name=niveau]").forEach((r) => r.addEventListener("change", tracer));
+// Lissage : retracer l'image en cours avec le nouveau niveau. Les couleurs
+// trouvées changent un peu d'un niveau à l'autre : elles sont toutes remises.
+document.querySelectorAll("input[name=niveau]").forEach((r) =>
+  r.addEventListener("change", () => {
+    retirees = new Set();
+    tracer();
+  }),
+);
+
+// --- Couleurs ----------------------------------------------------------------
+function montrerPastilles(palette) {
+  $("bloc-couleurs").hidden = !palette.length;
+  const zone = $("pastilles");
+  zone.innerHTML = "";
+  const actives = palette.filter((p) => p.active).length;
+  $("couleurs-compte").textContent = palette.length ? `(${actives} sur ${palette.length})` : "";
+  $("couleurs-toutes").hidden = !retirees.size;
+  for (const p of palette) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pastille";
+    b.style.background = p.hex;
+    b.setAttribute("aria-pressed", String(p.active));
+    const part = (p.part * 100).toLocaleString("fr-FR", { maximumFractionDigits: p.part < 0.01 ? 1 : 0 });
+    b.title = `${p.hex} · environ ${part} % de l’image\n${p.active ? "Clic : retirer cette couleur" : "Clic : remettre cette couleur"}`;
+    b.addEventListener("click", () => {
+      if (p.active && actives <= 1) return montrerMessage("Il faut garder au moins une couleur.", true);
+      if (p.active) retirees.add(p.hex);
+      else retirees.delete(p.hex);
+      b.setAttribute("aria-pressed", String(!p.active));
+      tracer();
+    });
+    zone.append(b);
+  }
+}
+$("couleurs-toutes").addEventListener("click", () => {
+  retirees = new Set();
+  tracer();
+});
 
 // Format : le fichier garde la taille de l'image d'origine.
 function majDimensions() {
@@ -134,11 +182,13 @@ function majModuleIa() {
 }
 
 $("ia").addEventListener("change", () => {
+  retirees = new Set(); // l'image agrandie par l'IA donne d'autres couleurs
   localStorage.setItem("ia", $("ia").value);
   majModuleIa();
   if (!$("ia").value || iaActive()) tracer();
 });
 $("economie").addEventListener("change", () => {
+  retirees = new Set();
   localStorage.setItem("economie", $("economie").checked ? "1" : "");
   chargerEtatIa();
   if (iaActive()) tracer();

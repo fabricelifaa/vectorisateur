@@ -11,7 +11,11 @@ fn main() {
     let machine = ia::machine();
     println!("machine : {:?} -> profil {:?}", machine, machine.profil());
     for chemin in &a[2..] {
-        let nom = Path::new(chemin).file_stem().unwrap().to_string_lossy().to_string();
+        let nom = Path::new(chemin)
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .to_string();
         let img = moteur::decoder(&fs::read(chemin).unwrap()).unwrap();
         for m in [ia::Modele::Cugan, ia::Modele::Esrgan] {
             for profil in [ia::Profil::Puissant, ia::Profil::Moyen, ia::Profil::Modeste] {

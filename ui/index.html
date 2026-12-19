@@ -10,7 +10,7 @@
   <header>
     <img src="logo.svg" alt="" width="28" height="28">
     <h1>Vectorisateur</h1>
-    <span class="etape">Version d'essai 0.4.2</span>
+    <span class="etape">Version d'essai 0.5</span>
     <button id="reset" class="bouton secondaire" disabled title="Vider les images et repartir de zéro">↺ Nouvelle image</button>
   </header>
 
@@ -53,6 +53,13 @@
         <label><input type="radio" name="niveau" value="3"><span>Fort</span></label>
       </div>
       <p class="aide">Plus fort = contours plus doux, moins de petits détails.</p>
+
+      <section id="bloc-couleurs" hidden>
+        <h2>Couleurs <span id="couleurs-compte" class="petit-gris"></span></h2>
+        <div id="pastilles" class="pastilles" role="group" aria-label="Couleurs de l’image"></div>
+        <p class="aide">Clique sur une couleur pour la retirer : ses zones prennent la couleur restante la plus proche. Un autre clic la remet.</p>
+        <button id="couleurs-toutes" type="button" class="lien" hidden>Remettre toutes les couleurs</button>
+      </section>
 
       <details id="bloc-ia">
         <summary>Agrandissement IA <span class="petit-gris">(option)</span></summary>

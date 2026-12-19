@@ -4,32 +4,65 @@ pub mod couleurs;
 pub mod export;
 pub mod ia;
 pub mod moteur;
+pub mod traits;
 
 use moteur::{Reglages, Resultat};
 use serde::Serialize;
 use tauri::Manager;
 
 fn dossier_ia(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    app.path().app_local_data_dir().map(ia::dossier_module).map_err(|e| e.to_string())
+    app.path()
+        .app_local_data_dir()
+        .map(ia::dossier_module)
+        .map_err(|e| e.to_string())
 }
 
 fn entete(requete: &tauri::ipc::Request<'_>, nom: &str) -> Option<String> {
-    requete.headers().get(nom).and_then(|v| v.to_str().ok()).map(str::to_string)
+    requete
+        .headers()
+        .get(nom)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+}
+
+/// Dernier agrandissement par IA : (empreinte de l'image, modèle, profil, image agrandie, note).
+/// Retirer une couleur ou changer le lissage retrace la même image : l'IA n'est pas relancée.
+static MEMOIRE_IA: std::sync::Mutex<Option<(u64, String, image::RgbaImage, String)>> =
+    std::sync::Mutex::new(None);
+
+fn empreinte(octets: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    octets.hash(&mut h);
+    h.finish()
 }
 
 /// Appelée par la fenêtre. L'image arrive en octets bruts ; les réglages dans
 /// les en-têtes « niveau » (lissage 1, 2 ou 3), « ia » (aucune, esrgan, cugan)
-/// et « economie » (auto ou modeste). Le tracé tourne à part pour ne pas figer la fenêtre.
+/// « economie » (auto ou modeste) et « retirees » (couleurs « #rrggbb » retirées, séparées par des virgules). Le tracé tourne à part pour ne pas figer la fenêtre.
 #[tauri::command]
-async fn vectoriser(app: tauri::AppHandle, requete: tauri::ipc::Request<'_>) -> Result<Resultat, String> {
+async fn vectoriser(
+    app: tauri::AppHandle,
+    requete: tauri::ipc::Request<'_>,
+) -> Result<Resultat, String> {
     let octets = match requete.body() {
         tauri::ipc::InvokeBody::Raw(o) => o.clone(),
         _ => return Err("Aucune image reçue".into()),
     };
-    let niveau: u8 = entete(&requete, "niveau").and_then(|t| t.parse().ok()).unwrap_or(2);
+    let niveau: u8 = entete(&requete, "niveau")
+        .and_then(|t| t.parse().ok())
+        .unwrap_or(2);
     let modele = entete(&requete, "ia").and_then(|t| ia::Modele::depuis(&t));
     let economie = entete(&requete, "economie").as_deref() == Some("modeste");
-    let reglages = Reglages::niveau(niveau);
+    let mut reglages = Reglages::niveau(niveau);
+    reglages.retirees = entete(&requete, "retirees")
+        .map(|t| {
+            t.split(',')
+                .map(|c| c.trim().to_lowercase())
+                .filter(|c| c.len() == 7)
+                .collect()
+        })
+        .unwrap_or_default();
     let dossier = dossier_ia(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let debut = std::time::Instant::now();
@@ -39,16 +72,47 @@ async fn vectoriser(app: tauri::AppHandle, requete: tauri::ipc::Request<'_>) -> 
         let mut img_trace = None;
         if let Some(m) = modele {
             let machine = ia::machine();
-            let profil = if economie { ia::Profil::Modeste } else { machine.profil() };
+            let profil = if economie {
+                ia::Profil::Modeste
+            } else {
+                machine.profil()
+            };
             let p = ia::parametres(profil, &machine);
-            let nom = if m == ia::Modele::Esrgan { "Real-ESRGAN" } else { "Real-CUGAN" };
-            match ia::agrandir(&dossier, m, &img, &p) {
-                Ok(Some(grand)) => {
-                    note = format!("{nom} ×2 · réglages {:?} · {}", profil, if p.processeur { "processeur" } else { "carte graphique" }).to_lowercase();
-                    img_trace = Some(grand);
+            let nom = if m == ia::Modele::Esrgan {
+                "Real-ESRGAN"
+            } else {
+                "Real-CUGAN"
+            };
+            let cle = (empreinte(&octets), format!("{m:?} {profil:?}"));
+            let deja = MEMOIRE_IA.lock().ok().and_then(|g| {
+                g.as_ref()
+                    .filter(|(e, c, _, _)| *e == cle.0 && *c == cle.1)
+                    .map(|(_, _, i, n)| (i.clone(), n.clone()))
+            });
+            if let Some((grand, n)) = deja {
+                note = n;
+                img_trace = Some(grand);
+            } else {
+                match ia::agrandir(&dossier, m, &img, &p) {
+                    Ok(Some(grand)) => {
+                        note = format!(
+                            "{nom} ×2 · réglages {:?} · {}",
+                            profil,
+                            if p.processeur {
+                                "processeur"
+                            } else {
+                                "carte graphique"
+                            }
+                        )
+                        .to_lowercase();
+                        if let Ok(mut g) = MEMOIRE_IA.lock() {
+                            *g = Some((cle.0, cle.1, grand.clone(), note.clone()));
+                        }
+                        img_trace = Some(grand);
+                    }
+                    Ok(None) => note = format!("image déjà grande : {nom} non utilisé"),
+                    Err(e) => note = format!("{nom} non utilisé : {e}"),
                 }
-                Ok(None) => note = format!("image déjà grande : {nom} non utilisé"),
-                Err(e) => note = format!("{nom} non utilisé : {e}"),
             }
         }
         let mut r = moteur::tracer_image(img_trace.unwrap_or(img), origine, &reglages, debut)?;
@@ -92,7 +156,9 @@ async fn etat_ia(app: tauri::AppHandle) -> Result<EtatIa, String> {
 async fn installer_ia(app: tauri::AppHandle, modele: String) -> Result<(), String> {
     let m = ia::Modele::depuis(&modele).ok_or("Modèle inconnu")?;
     let d = dossier_ia(&app)?;
-    tauri::async_runtime::spawn_blocking(move || ia::installer(&d, m)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ia::installer(&d, m))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Retire un modèle du disque.
@@ -133,7 +199,8 @@ async fn exporter(
             "pdf" => export::pdf(&svg)?,
             _ => export::svg(&svg)?,
         };
-        std::fs::write(&chemin, octets).map_err(|e| format!("Impossible d'écrire le fichier : {e}"))?;
+        std::fs::write(&chemin, octets)
+            .map_err(|e| format!("Impossible d'écrire le fichier : {e}"))?;
         Ok(Some(chemin.display().to_string()))
     })
     .await
@@ -144,7 +211,13 @@ async fn exporter(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![vectoriser, exporter, etat_ia, installer_ia, desinstaller_ia])
+        .invoke_handler(tauri::generate_handler![
+            vectoriser,
+            exporter,
+            etat_ia,
+            installer_ia,
+            desinstaller_ia
+        ])
         .run(tauri::generate_context!())
         .expect("impossible de lancer le Vectorisateur");
 }

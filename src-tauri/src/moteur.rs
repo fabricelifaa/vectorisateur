@@ -46,6 +46,26 @@ pub struct Reglages {
     pub bilateral_couleur: f32,
     /// Longueur minimale d'un segment de courbe (plus grand = courbes plus souples).
     pub longueur: f64,
+    /// Illustrations : réduire aussi à une palette (sinon nuances libres de VTracer).
+    pub palette_illustration: bool,
+    /// Nombre maximal de couleurs pour une illustration.
+    pub couleurs_illustration: usize,
+    /// Illustrations : poids des petites zones dans le choix des couleurs (voir `Reduction`).
+    pub exposant_illustration: f32,
+    /// Illustrations : écart (ΔE Lab) sous lequel deux couleurs sont fusionnées.
+    /// Plus petit qu'en aplats : les nuances de peau sont proches les unes des autres.
+    pub fusion_illustration: f32,
+    /// Illustrations : tracer les traits sombres et fins à part, par-dessus (piste 1).
+    pub traits: bool,
+    /// Épaisseur maximale d'un trait, en pixels de l'image d'origine.
+    pub traits_largeur: f32,
+    /// Écart de clarté (0-100) à partir duquel un point fait partie d'un trait.
+    pub traits_contraste: f32,
+    /// Passes de lissage des contours après réduction des couleurs (piste 3), 0 = aucune.
+    pub contours: u32,
+    /// Couleurs retirées par l'utilisateur (« #rrggbb ») : leurs zones prennent
+    /// la couleur restante la plus proche.
+    pub retirees: Vec<String>,
 }
 
 impl Default for Reglages {
@@ -67,6 +87,15 @@ impl Default for Reglages {
             bilateral: 1,
             bilateral_couleur: 24.0,
             longueur: 4.0,
+            palette_illustration: true,
+            couleurs_illustration: 48,
+            exposant_illustration: 0.3,
+            fusion_illustration: 3.0,
+            traits: true,
+            traits_largeur: 2.0,
+            traits_contraste: 25.0,
+            contours: 2,
+            retirees: Vec::new(),
         }
     }
 }
@@ -76,11 +105,37 @@ impl Reglages {
     pub fn niveau(n: u8) -> Self {
         let base = Self::default();
         match n {
-            1 => Self { bilateral: 0, lissage: 0.5, taches: 1.5, ..base },
-            3 => Self { bilateral: 2, bilateral_couleur: 28.0, lissage: 0.7, taches: 3.0, coins: 90, longueur: 6.0, ecart_couleurs: 15, ..base },
+            1 => Self {
+                bilateral: 0,
+                lissage: 0.5,
+                taches: 1.5,
+                contours: 1,
+                ..base
+            },
+            3 => Self {
+                bilateral: 2,
+                bilateral_couleur: 28.0,
+                lissage: 0.7,
+                taches: 3.0,
+                coins: 90,
+                longueur: 6.0,
+                ecart_couleurs: 15,
+                contours: 3,
+                ..base
+            },
             _ => base,
         }
     }
+}
+
+/// Une pastille de couleur proposée dans la fenêtre.
+#[derive(Serialize, Clone)]
+pub struct Pastille {
+    pub hex: String,
+    /// Part de l'image (0 à 1).
+    pub part: f32,
+    /// Gardée (true) ou retirée par l'utilisateur (false).
+    pub active: bool,
 }
 
 #[derive(Serialize)]
@@ -90,6 +145,8 @@ pub struct Resultat {
     pub hauteur: u32,
     pub formes: usize,
     pub couleurs: Vec<String>,
+    /// Toutes les couleurs trouvées, gardées ou retirées (vide = nuances libres).
+    pub palette: Vec<Pastille>,
     /// Mode réellement utilisé : « aplats » ou « illustration ».
     pub mode: String,
     pub millisecondes: u128,
@@ -113,13 +170,21 @@ pub fn preparer(mut img: RgbaImage, r: &Reglages, deja: u32) -> (RgbaImage, u32)
     let total = if r.cote_cible == 0 {
         deja
     } else {
-        r.cote_cible.div_ceil(cote_origine).clamp(1, r.agrandissement_max.max(1)).max(deja)
+        r.cote_cible
+            .div_ceil(cote_origine)
+            .clamp(1, r.agrandissement_max.max(1))
+            .max(deja)
     };
     let facteur = (total / deja).max(1);
     let mut img = if facteur > 1 {
         // Catmull-Rom : agrandissement doux, sans les « rebonds » du Lanczos
         // qui créeraient des liserés clairs autour des traits noirs.
-        imageops::resize(&img, l * facteur, h * facteur, imageops::FilterType::CatmullRom)
+        imageops::resize(
+            &img,
+            l * facteur,
+            h * facteur,
+            imageops::FilterType::CatmullRom,
+        )
     } else {
         img
     };
@@ -148,46 +213,155 @@ pub fn decoder(octets: &[u8]) -> Result<RgbaImage, String> {
 
 /// Trace une image déjà lue. `origine` est la taille de l'image de départ
 /// (différente de celle de `img` quand l'IA l'a déjà agrandie).
-pub fn tracer_image(img: RgbaImage, origine: (u32, u32), r: &Reglages, debut: Instant) -> Result<Resultat, String> {
+pub fn tracer_image(
+    img: RgbaImage,
+    origine: (u32, u32),
+    r: &Reglages,
+    debut: Instant,
+) -> Result<Resultat, String> {
+    use crate::couleurs::{appliquer, couverture, lisser_contours, palette, Reduction};
     let (largeur, hauteur) = origine;
     // Si l'image a déjà été agrandie (IA), le flou et les taches se règlent
     // par rapport à l'image d'origine.
     let deja = (img.width() / largeur.max(1)).max(1);
     let (mut prepa, facteur) = preparer(img, r, deja);
-    // Choix du mode : un dessin en aplats se résume à peu de couleurs franches.
-    let mut couleurs = Vec::new();
     let voisin = if r.zones_unies { facteur * 2 } else { 0 };
-    let reduc = crate::couleurs::Reduction { max: r.couleurs_max.max(2), fusion: r.fusion, parasite: r.parasite };
-    let aplats = match r.mode.as_str() {
+    let reduc = |max: usize| Reduction {
+        max: max.max(2),
+        fusion: r.fusion,
+        parasite: r.parasite,
+        exposant: 1.0,
+    };
+
+    // 1. Type d'image : un dessin en aplats se résume à peu de couleurs franches.
+    let palette_aplats = match r.mode.as_str() {
         "illustration" => None,
         mode => {
-            let pal = crate::couleurs::palette(&prepa, &reduc, voisin);
+            let pal = palette(&prepa, &reduc(r.couleurs_max), voisin);
             let ok = mode == "aplats"
-                || (pal.len() <= 8 && crate::couleurs::couverture(&prepa, &pal, facteur * 2, 4.0) >= 0.95);
+                || (pal.len() <= 8 && couverture(&prepa, &pal, facteur * 2, 4.0) >= 0.95);
             // Seuils réglés sur 2 images (logo : 0,994 ; anime : 0,837) : à revoir sur la série d'essais.
             ok.then_some(pal)
         }
     };
-    if let Some(pal) = &aplats {
-        crate::couleurs::appliquer(&mut prepa, pal);
-        couleurs = pal.iter().map(|t| { let c = t.rvb(); format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]) }).collect();
-    }
+    let aplats = palette_aplats.is_some();
     let (lp, hp) = prepa.dimensions();
 
-    let image_couleur = vtracer::ColorImage {
-        pixels: prepa.into_raw(),
-        width: lp as usize,
-        height: hp as usize,
+    // 2. Illustrations : les traits sombres et fins sont repérés puis effacés de
+    //    l'image des couleurs ; ils seront tracés à part, par-dessus.
+    let traits = if !aplats && r.traits {
+        crate::traits::detecter(
+            &prepa,
+            r.traits_largeur * facteur as f32,
+            r.traits_contraste,
+        )
+    } else {
+        None
     };
+    // Couleurs d'origine des traits, gardées avant de les effacer.
+    let image_traits = traits
+        .as_ref()
+        .map(|t| crate::traits::image_traits(t, &prepa));
+    if let Some(t) = &traits {
+        crate::traits::effacer(&mut prepa, &t.masque, (facteur as usize / 2).max(1));
+    }
 
+    // 3. Palette : chaque point prend la couleur gardée la plus proche, puis les
+    //    contours sont lissés.
+    let palette_complete = match palette_aplats {
+        Some(p) => Some(p),
+        // Illustration : tous les points comptent (pas seulement les zones unies,
+        // car les dégradés n'en ont presque pas) et aucune couleur n'est retirée
+        // comme « mélange de bord » (les nuances de peau en sont).
+        None if r.palette_illustration => Some(palette(
+            &prepa,
+            &Reduction {
+                max: r.couleurs_illustration.max(2),
+                fusion: r.fusion_illustration,
+                parasite: 0.0,
+                exposant: r.exposant_illustration,
+            },
+            0,
+        )),
+        None => None,
+    };
+    let mut pastilles = Vec::new();
+    let mut gardees = Vec::new();
+    if let Some(pal) = &palette_complete {
+        for t in pal {
+            let hex = t.hex();
+            let active = !r.retirees.contains(&hex);
+            if active {
+                gardees.push(t.clone());
+            }
+            pastilles.push(Pastille {
+                hex,
+                part: t.part(),
+                active,
+            });
+        }
+        // Au moins une couleur reste : sinon l'image serait vide.
+        if gardees.is_empty() && !pal.is_empty() {
+            gardees.push(pal[0].clone());
+            pastilles[0].active = true;
+        }
+        appliquer(&mut prepa, &gardees);
+        lisser_contours(&mut prepa, (facteur / 2).max(1), r.contours);
+    }
+    let couleurs: Vec<String> = gardees.iter().map(|t| t.hex()).collect();
+
+    // 4. Tracé des couleurs, puis des traits par-dessus.
+    let exactes = palette_complete.is_some();
+    let svg = vtracer::convert(vers_vtracer(prepa), config(r, facteur, exactes))?;
+    let mut formes = svg.paths.len();
+    let mut texte = svg.to_string();
+    if let Some(mut it) = image_traits {
+        // Chaque trait prend la couleur gardée la plus proche (comme le reste),
+        // puis ses couleurs sont lissées à l'intérieur de sa forme.
+        if !gardees.is_empty() {
+            appliquer(&mut it, &gardees);
+            crate::couleurs::lisser_dans_formes(&mut it, (facteur / 2).max(1), r.contours);
+        }
+        let svg_traits = vtracer::convert(vers_vtracer(it), config(r, facteur, exactes))?;
+        formes += svg_traits.paths.len();
+        let corps = corps_svg(&svg_traits.to_string());
+        if let Some(fin) = texte.rfind("</svg>") {
+            texte.insert_str(fin, &corps);
+        }
+    }
+    let texte = remettre_a_taille(&texte, largeur, hauteur, lp, hp);
+    Ok(Resultat {
+        svg: texte,
+        largeur,
+        hauteur,
+        formes,
+        couleurs,
+        palette: pastilles,
+        mode: if aplats { "aplats" } else { "illustration" }.into(),
+        millisecondes: debut.elapsed().as_millis(),
+        ia: String::new(),
+    })
+}
+
+fn vers_vtracer(img: RgbaImage) -> vtracer::ColorImage {
+    let (l, h) = img.dimensions();
+    vtracer::ColorImage {
+        pixels: img.into_raw(),
+        width: l as usize,
+        height: h as usize,
+    }
+}
+
+/// Réglages de VTracer. `exactes` : les couleurs sont déjà celles de la palette,
+/// VTracer ne doit plus en fusionner.
+fn config(r: &Reglages, facteur: u32, exactes: bool) -> vtracer::Config {
     let mut config = vtracer::Config::from_preset(vtracer::Preset::Poster);
     config.hierarchical = if r.empile {
         vtracer::Hierarchical::Stacked
     } else {
         vtracer::Hierarchical::Cutout
     };
-    if aplats.is_some() {
-        // Les couleurs sont déjà exactes : VTracer ne doit plus en fusionner.
+    if exactes {
         config.color_precision = 8;
         config.layer_difference = 1;
     } else {
@@ -198,20 +372,17 @@ pub fn tracer_image(img: RgbaImage, origine: (u32, u32), r: &Reglages, debut: In
     config.corner_threshold = r.coins;
     config.length_threshold = r.longueur;
     config.path_precision = Some(1);
+    config
+}
 
-    let svg = vtracer::convert(image_couleur, config)?;
-    let formes = svg.paths.len();
-    let texte = remettre_a_taille(&svg.to_string(), largeur, hauteur, lp, hp);
-    Ok(Resultat {
-        svg: texte,
-        largeur,
-        hauteur,
-        formes,
-        couleurs,
-        mode: if aplats.is_some() { "aplats" } else { "illustration" }.into(),
-        millisecondes: debut.elapsed().as_millis(),
-        ia: String::new(),
-    })
+/// Les formes d'un SVG, sans son en-tête ni sa fin.
+fn corps_svg(svg: &str) -> String {
+    let debut = svg
+        .find("<svg")
+        .and_then(|d| svg[d..].find('>').map(|f| d + f + 1))
+        .unwrap_or(0);
+    let fin = svg.rfind("</svg>").unwrap_or(svg.len());
+    svg[debut..fin.max(debut)].to_string()
 }
 
 /// Remplace l'en-tête du SVG pour qu'il garde la taille de l'image d'origine
@@ -237,7 +408,8 @@ pub fn bilateral(img: &RgbaImage, rayon: i32, sigma_espace: f32, sigma_couleur: 
     let mut poids_espace = Vec::new();
     for dy in -rayon..=rayon {
         for dx in -rayon..=rayon {
-            poids_espace.push((-((dx * dx + dy * dy) as f32) / (2.0 * sigma_espace * sigma_espace)).exp());
+            poids_espace
+                .push((-((dx * dx + dy * dy) as f32) / (2.0 * sigma_espace * sigma_espace)).exp());
         }
     }
     let table_couleur: Vec<f32> = (0..=765 * 765 / 3)
@@ -258,7 +430,11 @@ pub fn bilateral(img: &RgbaImage, rayon: i32, sigma_espace: f32, sigma_couleur: 
                 for dx in -rayon..=rayon {
                     let xx = (x + dx).clamp(0, l - 1);
                     let j = ((yy * l + xx) * 4) as usize;
-                    let d = [src[j] as i32 - c[0], src[j + 1] as i32 - c[1], src[j + 2] as i32 - c[2]];
+                    let d = [
+                        src[j] as i32 - c[0],
+                        src[j + 1] as i32 - c[1],
+                        src[j + 2] as i32 - c[2],
+                    ];
                     let d2 = ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / 3) as usize;
                     let w = poids_espace[k] * table_couleur[d2.min(table_couleur.len() - 1)];
                     k += 1;

@@ -32,9 +32,19 @@ fn vers_lab(r: u8, g: u8, b: u8) -> Lab {
     let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
     let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
-    let f = |t: f32| if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 };
+    let f = |t: f32| {
+        if t > 0.008856 {
+            t.cbrt()
+        } else {
+            7.787 * t + 16.0 / 116.0
+        }
+    };
     let (fx, fy, fz) = (f(x), f(y), f(z));
-    Lab { l: 116.0 * fy - 16.0, a: 500.0 * (fx - fy), b: 200.0 * (fy - fz) }
+    Lab {
+        l: 116.0 * fy - 16.0,
+        a: 500.0 * (fx - fy),
+        b: 200.0 * (fy - fz),
+    }
 }
 
 fn d2(p: &Lab, q: &Lab) -> f32 {
@@ -51,7 +61,11 @@ pub struct Teinte {
 
 impl Teinte {
     pub fn rvb(&self) -> [u8; 3] {
-        [self.rvb[0].round() as u8, self.rvb[1].round() as u8, self.rvb[2].round() as u8]
+        [
+            self.rvb[0].round() as u8,
+            self.rvb[1].round() as u8,
+            self.rvb[2].round() as u8,
+        ]
     }
 }
 
@@ -64,6 +78,10 @@ pub struct Reduction {
     /// Une couleur couvrant moins que cette part de l'image (0,004 = 0,4 %)
     /// et qui n'est qu'un mélange de deux autres est retirée.
     pub parasite: f32,
+    /// Poids d'une couleur dans la recherche : nombre de points à cette puissance.
+    /// 1 = selon la surface ; 0,5 = les petites zones distinctes (une bouche, un
+    /// nez) comptent davantage et obtiennent plus souvent leur propre couleur.
+    pub exposant: f32,
 }
 
 /// Petit générateur pseudo-aléatoire, pour un résultat identique à chaque fois.
@@ -93,7 +111,14 @@ pub fn palette(img: &RgbaImage, r: &Reduction, voisin: u32) -> Vec<Teinte> {
     let pas = (((l as u64 * h as u64) / 250_000) as f64).sqrt().max(1.0) as u32;
     let uni = |x: u32, y: u32| {
         let p = img.get_pixel(x, y);
-        [(x + d, y), (x.wrapping_sub(d), y), (x, y + d), (x, y.wrapping_sub(d))].iter().all(|&(vx, vy)| {
+        [
+            (x + d, y),
+            (x.wrapping_sub(d), y),
+            (x, y + d),
+            (x, y.wrapping_sub(d)),
+        ]
+        .iter()
+        .all(|&(vx, vy)| {
             if vx >= l || vy >= h {
                 return true;
             }
@@ -113,9 +138,19 @@ pub fn palette(img: &RgbaImage, r: &Reduction, voisin: u32) -> Vec<Teinte> {
     if comptes.is_empty() {
         return vec![];
     }
+    // Ordre fixe (la table de comptage n'en a pas) : même image, même palette,
+    // à chaque fois. Indispensable pour retrouver une couleur retirée.
+    let mut comptes: Vec<([u8; 3], f32)> = comptes.into_iter().collect();
+    comptes.sort_unstable_by_key(|e| e.0);
     let points: Vec<(Lab, [f32; 3], f32)> = comptes
         .iter()
-        .map(|(c, n)| (vers_lab(c[0], c[1], c[2]), [c[0] as f32, c[1] as f32, c[2] as f32], *n))
+        .map(|(c, n)| {
+            (
+                vers_lab(c[0], c[1], c[2]),
+                [c[0] as f32, c[1] as f32, c[2] as f32],
+                n.powf(r.exposant),
+            )
+        })
         .collect();
     let total: f32 = points.iter().map(|p| p.2).sum();
 
@@ -164,7 +199,11 @@ pub fn palette(img: &RgbaImage, r: &Reduction, voisin: u32) -> Vec<Teinte> {
             .iter()
             .filter(|a| a.4 > 0.0)
             .map(|a| Teinte {
-                lab: Lab { l: a.0 / a.4, a: a.1 / a.4, b: a.2 / a.4 },
+                lab: Lab {
+                    l: a.0 / a.4,
+                    a: a.1 / a.4,
+                    b: a.2 / a.4,
+                },
                 rvb: [a.3[0] / a.4, a.3[1] / a.4, a.3[2] / a.4],
                 poids: a.4 / total,
             })
@@ -189,8 +228,16 @@ pub fn palette(img: &RgbaImage, r: &Reduction, voisin: u32) -> Vec<Teinte> {
         let p = a.poids + b.poids;
         let m = |x: f32, y: f32| (x * a.poids + y * b.poids) / p;
         teintes[i] = Teinte {
-            lab: Lab { l: m(a.lab.l, b.lab.l), a: m(a.lab.a, b.lab.a), b: m(a.lab.b, b.lab.b) },
-            rvb: [m(a.rvb[0], b.rvb[0]), m(a.rvb[1], b.rvb[1]), m(a.rvb[2], b.rvb[2])],
+            lab: Lab {
+                l: m(a.lab.l, b.lab.l),
+                a: m(a.lab.a, b.lab.a),
+                b: m(a.lab.b, b.lab.b),
+            },
+            rvb: [
+                m(a.rvb[0], b.rvb[0]),
+                m(a.rvb[1], b.rvb[1]),
+                m(a.rvb[2], b.rvb[2]),
+            ],
             poids: p,
         };
     }
@@ -207,10 +254,16 @@ pub fn palette(img: &RgbaImage, r: &Reduction, voisin: u32) -> Vec<Teinte> {
             }
             for a in 0..teintes.len() {
                 for b in a + 1..teintes.len() {
-                    if a == i || b == i || teintes[a].poids <= teintes[i].poids || teintes[b].poids <= teintes[i].poids {
+                    if a == i
+                        || b == i
+                        || teintes[a].poids <= teintes[i].poids
+                        || teintes[b].poids <= teintes[i].poids
+                    {
                         continue;
                     }
-                    if distance_au_segment(&teintes[i].lab, &teintes[a].lab, &teintes[b].lab) < r.fusion {
+                    if distance_au_segment(&teintes[i].lab, &teintes[a].lab, &teintes[b].lab)
+                        < r.fusion
+                    {
                         retirer = Some(i);
                         break 'cherche;
                     }
@@ -236,7 +289,11 @@ fn distance_au_segment(p: &Lab, a: &Lab, b: &Lab) -> f32 {
         return d2(p, a).sqrt();
     }
     let t = ((ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / n).clamp(0.0, 1.0);
-    let q = Lab { l: a.l + t * ab[0], a: a.a + t * ab[1], b: a.b + t * ab[2] };
+    let q = Lab {
+        l: a.l + t * ab[0],
+        a: a.a + t * ab[1],
+        b: a.b + t * ab[2],
+    };
     d2(p, &q).sqrt()
 }
 
@@ -292,10 +349,12 @@ pub fn couverture(img: &RgbaImage, teintes: &[Teinte], voisin: u32, tolerance: f
             if p[3] < 128 {
                 continue;
             }
-            let uni = [(x + d, y), (x - d, y), (x, y + d), (x, y - d)].iter().all(|&(vx, vy)| {
-                let q = img.get_pixel(vx, vy);
-                (0..3).all(|c| (p[c] as i32 - q[c] as i32).abs() <= 10)
-            });
+            let uni = [(x + d, y), (x - d, y), (x, y + d), (x, y - d)]
+                .iter()
+                .all(|&(vx, vy)| {
+                    let q = img.get_pixel(vx, vy);
+                    (0..3).all(|c| (p[c] as i32 - q[c] as i32).abs() <= 10)
+                });
             if !uni {
                 continue;
             }
@@ -306,5 +365,123 @@ pub fn couverture(img: &RgbaImage, teintes: &[Teinte], voisin: u32, tolerance: f
             }
         }
     }
-    if total == 0 { 0.0 } else { bons as f32 / total as f32 }
+    if total == 0 {
+        0.0
+    } else {
+        bons as f32 / total as f32
+    }
+}
+
+/// Clarté perçue (L de Lab, 0 = noir, 100 = blanc).
+pub(crate) fn clarte(r: u8, g: u8, b: u8) -> f32 {
+    vers_lab(r, g, b).l
+}
+
+impl Teinte {
+    /// Couleur écrite « #rrggbb », telle qu'elle apparaît dans le SVG.
+    pub fn hex(&self) -> String {
+        let c = self.rvb();
+        format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+    }
+    /// Part de l'image (zones unies) couverte par cette couleur.
+    pub fn part(&self) -> f32 {
+        self.poids
+    }
+}
+
+/// Indice de la teinte la plus proche (à l'œil) d'une couleur.
+pub fn plus_proche_rvb(teintes: &[Teinte], c: [u8; 3]) -> Option<usize> {
+    if teintes.is_empty() {
+        return None;
+    }
+    let centres: Vec<Lab> = teintes.iter().map(|t| t.lab).collect();
+    Some(plus_proche(&centres, &vers_lab(c[0], c[1], c[2])))
+}
+
+/// Lissage des contours (piste 3), sur une image déjà réduite à sa palette :
+/// chaque point prend la couleur la plus présente dans son voisinage
+/// (fenêtre carrée de côté 2·rayon+1). Les petites bosses et les marches
+/// d'escalier le long des contours disparaissent ; une zone plus large que la
+/// fenêtre garde sa forme. Les points transparents comptent comme une couleur.
+pub fn lisser_contours(img: &mut RgbaImage, rayon: u32, passes: u32) {
+    lisser(img, rayon, passes, false)
+}
+
+/// Comme `lisser_contours`, mais les points transparents ne votent pas et ne
+/// changent pas : pour une couche de traits, dont la forme est déjà fixée.
+pub fn lisser_dans_formes(img: &mut RgbaImage, rayon: u32, passes: u32) {
+    lisser(img, rayon, passes, true)
+}
+
+fn lisser(img: &mut RgbaImage, rayon: u32, passes: u32, garder_vide: bool) {
+    if rayon == 0 || passes == 0 {
+        return;
+    }
+    let (l, h) = (img.width() as usize, img.height() as usize);
+    let r = rayon as usize;
+    // Étiquettes : une par couleur exacte (la palette compte au plus 255 couleurs).
+    let mut couleurs: Vec<[u8; 4]> = Vec::new();
+    let mut index: HashMap<[u8; 4], u8> = HashMap::new();
+    let mut etiq: Vec<u8> = Vec::with_capacity(l * h);
+    for p in img.pixels() {
+        let c = if p[3] < 128 { [0, 0, 0, 0] } else { p.0 };
+        let n = couleurs.len();
+        let e = *index.entry(c).or_insert_with(|| {
+            couleurs.push(c);
+            n.min(255) as u8
+        });
+        etiq.push(e);
+    }
+    if couleurs.len() < 2 || couleurs.len() > 255 {
+        return;
+    }
+    let k = couleurs.len();
+    for _ in 0..passes {
+        let mut sortie = etiq.clone();
+        // Histogramme glissant : colonnes de la fenêtre ajoutées / retirées.
+        for y in 0..h {
+            let (y0, y1) = (y.saturating_sub(r), (y + r).min(h - 1));
+            let mut hist = vec![0u32; k];
+            let colonne = |hist: &mut Vec<u32>, x: usize, signe: bool| {
+                for yy in y0..=y1 {
+                    let e = etiq[yy * l + x] as usize;
+                    if signe {
+                        hist[e] += 1
+                    } else {
+                        hist[e] -= 1
+                    }
+                }
+            };
+            for x in 0..=r.min(l - 1) {
+                colonne(&mut hist, x, true);
+            }
+            for x in 0..l {
+                if x > 0 {
+                    if x + r < l {
+                        colonne(&mut hist, x + r, true);
+                    }
+                    if x > r {
+                        colonne(&mut hist, x - r - 1, false);
+                    }
+                }
+                let ici = etiq[y * l + x] as usize;
+                let vide = |e: usize| garder_vide && couleurs[e][3] == 0;
+                if vide(ici) {
+                    continue;
+                }
+                // En cas d'égalité, le point garde sa couleur.
+                let mut meilleur = ici;
+                for (e, &n) in hist.iter().enumerate() {
+                    if n > hist[meilleur] && !vide(e) {
+                        meilleur = e;
+                    }
+                }
+                sortie[y * l + x] = meilleur as u8;
+            }
+        }
+        etiq = sortie;
+    }
+    for (p, &e) in img.pixels_mut().zip(&etiq) {
+        p.0 = couleurs[e as usize];
+    }
 }
