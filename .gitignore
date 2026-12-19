@@ -6,3 +6,7 @@ dist/
 *.jpg
 *.png
 !icone/*.png
+!src-tauri/icons/*.png
+src-tauri/target/
+livraison/
+/Cahier des charges - Vectoriseur.docx

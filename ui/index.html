@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vectorisateur</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <img src="logo.svg" alt="" width="28" height="28">
+    <h1>Vectorisateur</h1>
+    <span class="etape">Version d'essai · étape 1</span>
+  </header>
+
+  <main>
+    <section id="vues" class="vide">
+      <figure>
+        <figcaption>Original</figcaption>
+        <div class="cadre" id="cadre-original"></div>
+      </figure>
+      <figure>
+        <figcaption>Vectorisé</figcaption>
+        <div class="cadre damier" id="cadre-resultat"></div>
+      </figure>
+      <div id="depot">
+        <p class="grand">Dépose une image ici</p>
+        <p>ou colle-la (Ctrl + V), ou</p>
+        <label class="bouton">Choisir une image…
+          <input id="choisir" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" hidden>
+        </label>
+        <p class="petit">PNG, JPG, WEBP ou BMP · rien ne quitte ton ordinateur</p>
+      </div>
+    </section>
+
+    <aside>
+      <h2>Résultat</h2>
+      <dl>
+        <dt>Image</dt><dd id="info-taille">—</dd>
+        <dt>Formes</dt><dd id="info-formes">—</dd>
+        <dt>Temps du tracé</dt><dd id="info-temps">—</dd>
+      </dl>
+      <p id="message" role="status"></p>
+      <label class="bouton secondaire">Autre image…
+        <input id="choisir2" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" hidden>
+      </label>
+      <button id="exporter" class="bouton" disabled>Enregistrer le SVG</button>
+    </aside>
+  </main>
+
+  <script src="main.js"></script>
+</body>
+</html>
