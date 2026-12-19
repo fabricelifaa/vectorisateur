@@ -1,0 +1,8 @@
+essais/
+/target/
+node_modules/
+dist/
+*.jpeg
+*.jpg
+*.png
+!icone/*.png

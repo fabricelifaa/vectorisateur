@@ -1,0 +1,83 @@
+# Vectorisateur : consignes pour Claude
+
+Tu arrives sur un projet qui n'a pas encore de code. Ce dossier contient le cahier des charges et ces consignes. Ton travail : construire l'application avec la personne qui t'ouvre ce dossier, étape par étape.
+
+## Le projet en trois phrases
+
+Le Vectorisateur est une application Windows qui transforme une image (logo, dessin, image d'anime générée) en dessin vectoriel net à n'importe quelle taille, pour l'impression sur t-shirt. Tout se passe sur l'ordinateur : aucune image envoyée sur internet, pas de compte, application gratuite. La barre de qualité est le vectoriseur en ligne de Printoclock : le résultat doit être au moins aussi bon sur les mêmes images.
+
+## Commence par lire le cahier des charges
+
+- `Cahier des charges - Vectorisateur v3.md` : la version à suivre, en texte.
+- `Cahier des charges - Vectorisateur v3.docx` : le même, mis en page pour Word.
+- `Cahier des charges - Vectoriseur.docx`, s'il est là : ancienne version, dépassée. Ne t'en sers pas.
+
+Le cahier a été écrit pour la personne qui a commandé l'étude au nom de son ami, à une époque où c'est elle qui devait faire construire l'application. Ce n'est plus le cas, donc lis-le ainsi :
+
+- « ton ami » = **la personne avec qui tu travailles maintenant**. C'est elle qui imprime des t-shirts et qui se servira de l'application.
+- « tu », « ton ordinateur », « te convient » = elle aussi, désormais : c'est elle qui juge les résultats, et les temps se mesurent sur son ordinateur.
+- « Installation chez un ami » = une installation avec le seul installateur, sur un ordinateur où rien n'a été préparé (un autre ordinateur que celui où tu construis, si elle en a un sous la main).
+
+Le dossier s'appelle encore « Vectoriseur » ; le nom de l'application est **Vectorisateur**.
+
+## La personne avec qui tu travailles
+
+- Elle imprime des t-shirts. Ses mots : « Dessin et logo la plupart du temps. Je prends souvent des images pour les t-shirts ou je génère des images d'anime et je vectorise pour contrôler la qualité. »
+- Son ordinateur est sous Windows 10.
+- Rien ne dit qu'elle programme. Pars du principe que non : c'est toi qui construis, elle qui essaie et qui juge. Parle-lui avec des mots simples, sans jargon, et explique un terme technique la première fois que tu t'en sers.
+- Parle-lui dans la langue de son premier message.
+- Ce qu'on ne sait pas encore sur elle est dans la liste ci-dessous. Ne le devine pas : demande.
+
+## À demander avant d'écrire du code
+
+1. Sa technique d'impression : film à transférer (DTF), impression directe sur tissu (DTG), sérigraphie, flocage découpé, sublimation ? Cela décide du format d'export à soigner en premier.
+2. Deux ou trois images qu'elle a passées dans l'outil de Printoclock : l'image de départ, le fichier obtenu, et une capture d'écran des réglages de l'outil. Ce sont les étalons de qualité.
+3. Une vingtaine d'images de son travail réel pour la série d'essais (section 9 du cahier), dont au moins cinq images d'anime générées.
+4. L'icône : en a-t-elle une, ou faut-il en proposer ?
+5. La place libre sur son disque et l'âge de son ordinateur (voir « Préparer l'ordinateur »).
+
+Tu peux monter le squelette de l'étape 1 pendant qu'elle rassemble les images, mais n'attaque pas l'étape 2 (la qualité) sans les étalons du point 2.
+
+## Comment avancer
+
+- Suis les cinq étapes de la section 10 du cahier, dans l'ordre. Une étape est finie quand son critère « Fini quand… » est rempli **et** qu'elle l'a essayé elle-même.
+- L'installateur vient dès l'étape 1 : s'il est trop lourd ou bloqué par Windows, il faut le savoir tout de suite.
+- À la fin de chaque étape, donne-lui quelque chose à essayer et dis-lui en deux lignes quoi regarder.
+- Pour la qualité du tracé (étape 2), travaille d'abord sans la fenêtre : un petit programme en ligne de commande qui passe toute la série d'essais et fabrique des images de comparaison côte à côte. Tu peux ainsi regarder toi-même les résultats et corriger avant de lui montrer.
+- Avant de dire qu'un tracé est bon, regarde-le agrandi à 800 % : bords, liserés entre deux couleurs, ronds, petits textes.
+- La comparaison avec l'outil de référence se fait comme le cahier le décrit : mêmes images, même zoom, sans lui dire quel résultat vient d'où.
+- Dis toujours ce qui a été essayé et ce qui ne l'a pas été. Si une cible du cahier n'est pas atteinte (poids, vitesse, qualité sur un type d'image), dis-le avec les chiffres au lieu de l'arrondir.
+- Si un choix du cahier se révèle mauvais à l'usage, explique pourquoi et propose autre chose avant de changer. Le cahier fixe le but, pas chaque détail.
+
+## Préparer l'ordinateur
+
+Le choix technique du cahier (Tauri 2, langage Rust, moteur de tracé VTracer) demande des outils de construction sur son ordinateur. Ils sont gros (plusieurs gigaoctets au total) et longs à installer.
+
+- Vérifie dans la documentation actuelle de Tauri la liste exacte de ce qu'il faut pour Windows ; ne te fie pas à ta mémoire, les versions changent.
+- Avant d'installer quoi que ce soit, dis-lui ce que c'est, combien ça pèse, et attends son accord.
+- La première construction peut durer de longues minutes et faire chauffer un ordinateur modeste. Préviens-la.
+- Ces outils servent à fabriquer l'application. Les amis à qui elle l'enverra n'auront besoin que de l'installateur.
+
+## Règles à ne pas enfreindre
+
+- **Ses images restent sur son ordinateur.** L'application n'envoie rien sur internet, ne mesure rien, ne demande aucun compte. Toi non plus : n'envoie aucune de ses images à un service en ligne sans qu'elle le demande.
+- **Licences** : uniquement des briques dont la licence permet de donner l'application sans publier son code (MIT, Apache 2.0 ou équivalent). Potrace est écarté pour cette raison (GPL). Vérifie la licence de chaque brique dans son dépôt à l'étape 1, y compris celles marquées « à confirmer » dans le cahier, et tiens la liste à jour dans un fichier `LICENCES.md`.
+- **Le site de Printoclock refuse les visites automatiques.** N'insiste pas et ne cherche pas à contourner. Pour savoir ce que fait l'outil, demande-lui des captures d'écran et des fichiers obtenus.
+- **Légèreté** : installateur de moins de 15 Mo, ouverture en moins de 2 secondes. Avant d'ajouter une brique, regarde ce qu'elle pèse. Le module d'agrandissement fin reste en option et se télécharge à la demande.
+- **Pas de signature payante**, pas de mise en ligne, pas d'envoi du code vers un site (GitHub ou autre) sans sa demande.
+- **Les photos** : le cahier ne promet pas d'égaler la référence sur les photos et les images très abîmées. Ne le promets pas non plus.
+
+## Ranger le travail
+
+- Mets le code dans ce dossier, sous suivi git local (`git init`), avec un enregistrement à chaque point qui marche.
+- Garde la série d'essais et les étalons dans un dossier à part, hors du suivi git : ce sont ses images.
+- Quand une décision est prise avec elle (technique d'impression, préréglage par défaut, un réglage retiré…), note-la à la fin de ce fichier, sous « Décisions », avec la date. La séance suivante repartira de là.
+
+## Décisions
+
+- Nom : Vectorisateur. Système : Windows 10 et 11. Application gratuite, pas à vendre.
+- Le code s'écrit sur l'ordinateur de la personne qui imprime, avec son propre compte Claude.
+- 2026-12-19 : technique d'impression = **DTF** (film à transférer). Priorité : PNG transparent 300 ppp à la taille réelle, bords francs sans halo, vrais trous (le tissu doit se voir à travers), dégradés autorisés.
+- 2026-12-19 : premier étalon Printoclock = `essais/etalons/file-2.jpeg` → `file-2.pdf` (3 couleurs, fond gris opaque, blancs peints en gris par-dessus le noir, 19,5 cm = taille en pixels). La capture d'écran des réglages de l'outil manque encore.
+- 2026-12-19 : série d'essais de 20 images fournie plus tard. Icône : à proposer par Claude. Disque : environ 200 Go libres.
+- 2026-12-19 : Rust 1.100.1 (stable-msvc) installé avec rustup. Pas d'outils de construction Microsoft au départ (aucune installation Visual Studio trouvée). WebView2 déjà présent. Pas de winget sur l'ordinateur.
