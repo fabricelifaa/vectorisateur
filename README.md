@@ -93,6 +93,8 @@ Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 for
 
 ## Pour construire l'application (développeurs)
 
+Pour contribuer au projet, lis d'abord les règles dans [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ### Outils nécessaires
 
 - **Rust** (stable, chaîne `x86_64-pc-windows-msvc`) : installé avec rustup.
