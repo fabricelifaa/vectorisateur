@@ -29,10 +29,11 @@ Téléchargé par l’utilisateur depuis les pages officielles GitHub, empreinte
 | Brique | Source | Licence |
 | --- | --- | --- |
 | Real-ESRGAN (modèles realesr-animevideov3, realesrgan-x4plus-anime) | github.com/xinntao/Real-ESRGAN, version v0.2.5.0 | BSD-3-Clause |
-| realesrgan-ncnn-vulkan (programme Windows) | github.com/xinntao/Real-ESRGAN-ncnn-vulkan | MIT (avec la licence MIT de realsr-ncnn-vulkan, nihui) |
+| realesrgan-ncnn-vulkan (programmes Windows et macOS) | github.com/xinntao/Real-ESRGAN-ncnn-vulkan | MIT (avec la licence MIT de realsr-ncnn-vulkan, nihui) |
 | Real-CUGAN (modèles, bilibili) | github.com/bilibili/ailab/Real-CUGAN | MIT |
-| realcugan-ncnn-vulkan (programme Windows) | github.com/nihui/realcugan-ncnn-vulkan, version 20220728 | MIT |
+| realcugan-ncnn-vulkan (programmes Windows et macOS) | github.com/nihui/realcugan-ncnn-vulkan, version 20220728 | MIT |
 | ncnn (moteur de calcul inclus dans les deux programmes) | Tencent/ncnn | BSD-3-Clause |
+| MoltenVK (Vulkan sur Mac, inclus dans les versions macOS des deux programmes) | KhronosGroup/MoltenVK | Apache-2.0 |
 
 Si un jour ces fichiers sont inclus dans l’installateur au lieu d’être téléchargés, il faudra joindre leurs textes de licence.
 
@@ -323,3 +324,7 @@ Si un jour ces fichiers sont inclus dans l’installateur au lieu d’être tél
 | zmij v1.0.23 | MIT |
 | zune-core v0.5.5 | MIT OR Apache-2.0 OR Zlib |
 | zune-jpeg v0.5.17 | MIT OR Apache-2.0 OR Zlib |
+
+## Ligne de commande et version Mac (0.6)
+
+Aucune brique nouvelle : la ligne de commande (`vectorisateur-cli`) n'utilise que les briques ci-dessus, sans bibliothèque de lecture des options. La version Mac utilise les mêmes briques (Tauri y passe par WKWebView, le navigateur intégré de macOS). Les archives macOS des deux IA ont été vérifiées le 2026-12-19 (empreintes dans `src-tauri/src/ia.rs`).

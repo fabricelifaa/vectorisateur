@@ -1,8 +1,8 @@
 //! Agrandissement par IA (module optionnel, téléchargé à la demande).
 //!
-//! Deux modèles entraînés sur des dessins d'anime, dans leurs versions Windows
-//! officielles « ncnn-vulkan » (fonctionnent sur toute carte graphique NVIDIA,
-//! AMD ou Intel, y compris les puces intégrées) :
+//! Deux modèles entraînés sur des dessins d'anime, dans leurs versions
+//! officielles « ncnn-vulkan » pour Windows et pour macOS (fonctionnent sur
+//! toute carte graphique NVIDIA, AMD, Intel ou puce Apple) :
 //! - Real-ESRGAN (xinntao, programme MIT, modèles BSD-3) ;
 //! - Real-CUGAN (bilibili, modèles MIT ; programme de nihui, MIT).
 //!
@@ -50,6 +50,7 @@ struct Source {
     exe: &'static str,
 }
 
+#[cfg(windows)]
 const ESRGAN: Source = Source {
     dossier: "realesrgan",
     url: "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip",
@@ -66,6 +67,7 @@ const ESRGAN: Source = Source {
     exe: "realesrgan-ncnn-vulkan.exe",
 };
 
+#[cfg(windows)]
 const CUGAN: Source = Source {
     dossier: "realcugan",
     url: "https://github.com/nihui/realcugan-ncnn-vulkan/releases/download/20220728/realcugan-ncnn-vulkan-20220728-windows.zip",
@@ -84,6 +86,48 @@ const CUGAN: Source = Source {
     ],
     exe: "realcugan-ncnn-vulkan.exe",
 };
+
+// Versions macOS : programmes « universels » (puces Apple et Intel), Vulkan
+// fourni par MoltenVK à l'intérieur du programme. Empreintes relevées le 2026-12-19.
+#[cfg(not(windows))]
+const ESRGAN: Source = Source {
+    dossier: "realesrgan",
+    url: "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-macos.zip",
+    sha256: "e0ad05580abfeb25f8d8fb55aaf7bedf552c375b5b4d9bd3c8d59764d2cc333a",
+    racine: "",
+    fichiers: &[
+        "realesrgan-ncnn-vulkan",
+        "models/realesr-animevideov3-x2.bin",
+        "models/realesr-animevideov3-x2.param",
+        "models/realesrgan-x4plus-anime.bin",
+        "models/realesrgan-x4plus-anime.param",
+    ],
+    exe: "realesrgan-ncnn-vulkan",
+};
+
+#[cfg(not(windows))]
+const CUGAN: Source = Source {
+    dossier: "realcugan",
+    url: "https://github.com/nihui/realcugan-ncnn-vulkan/releases/download/20220728/realcugan-ncnn-vulkan-20220728-macos.zip",
+    sha256: "0df908cbb98b480f85897221b96d37b0bdb70f82d81b2c7037fe950dd5c0fa33",
+    racine: "realcugan-ncnn-vulkan-20220728-macos/",
+    fichiers: &[
+        "realcugan-ncnn-vulkan",
+        "LICENSE",
+        "models-se/up2x-conservative.bin",
+        "models-se/up2x-conservative.param",
+        "models-se/up2x-no-denoise.bin",
+        "models-se/up2x-no-denoise.param",
+        "models-se/up2x-denoise3x.bin",
+        "models-se/up2x-denoise3x.param",
+    ],
+    exe: "realcugan-ncnn-vulkan",
+};
+
+/// Outils du système pour télécharger et décompresser (présents d'origine
+/// sur Windows 10/11 et sur macOS ; le tar de macOS lit aussi les .zip).
+const CURL: &str = if cfg!(windows) { "curl.exe" } else { "curl" };
+const TAR: &str = if cfg!(windows) { "tar.exe" } else { "tar" };
 
 fn source(m: Modele) -> &'static Source {
     match m {
@@ -183,13 +227,36 @@ pub fn machine() -> Machine {
     }
 }
 
+/// macOS : la mémoire est lue avec `sysctl`. Une puce Apple (M1, M2…) partage
+/// sa mémoire avec son processeur graphique : on en compte la moitié comme
+/// mémoire vidéo. Sur un Mac Intel, le graphisme n'est pas détaillé : profil moyen.
 #[cfg(not(windows))]
 pub fn machine() -> Machine {
+    let memoire_mo = Command::new("sysctl")
+        .args(["-n", "hw.memsize"])
+        .output()
+        .ok()
+        .and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .parse::<u64>()
+                .ok()
+        })
+        .map(|o| o / (1024 * 1024))
+        .unwrap_or(0);
+    let coeurs = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2);
+    let puce_apple = cfg!(all(target_os = "macos", target_arch = "aarch64"));
     Machine {
-        carte: "inconnue".into(),
-        memoire_video_mo: 0,
-        memoire_mo: 0,
-        coeurs: 2,
+        carte: if puce_apple {
+            "puce Apple".into()
+        } else {
+            "graphisme du Mac".into()
+        },
+        memoire_video_mo: if puce_apple { memoire_mo / 2 } else { 0 },
+        memoire_mo,
+        coeurs,
     }
 }
 
@@ -270,8 +337,8 @@ pub fn installe(dossier: &Path, m: Modele) -> bool {
         .all(|f| dossier.join(s.dossier).join(f).is_file())
 }
 
-/// Télécharge (curl.exe de Windows), vérifie l'empreinte, extrait (tar.exe de
-/// Windows) et ne garde que les fichiers utiles.
+/// Télécharge (curl du système), vérifie l'empreinte, extrait (tar du système)
+/// et ne garde que les fichiers utiles.
 pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
     let s = source(m);
     let cible = dossier.join(s.dossier);
@@ -281,7 +348,7 @@ pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
     let zip = temp.join("archive.zip");
 
     let sortie = sans_console(
-        Command::new("curl.exe")
+        Command::new(CURL)
             .args(["-L", "--fail", "--silent", "--show-error", "-o"])
             .arg(&zip)
             .arg(s.url),
@@ -308,7 +375,7 @@ pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
     let extrait = temp.join("x");
     std::fs::create_dir_all(&extrait).map_err(|e| e.to_string())?;
     let sortie = sans_console(
-        Command::new("tar.exe")
+        Command::new(TAR)
             .arg("-xf")
             .arg(&zip)
             .arg("-C")
@@ -330,6 +397,14 @@ pub fn installer(dossier: &Path, m: Modele) -> Result<(), String> {
         std::fs::create_dir_all(vers.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::copy(&de, &vers)
             .map_err(|e| format!("Fichier manquant dans l'archive : {f} ({e})"))?;
+    }
+    // macOS : le programme doit être marqué « exécutable ».
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let exe = cible.join(s.exe);
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| e.to_string())?;
     }
     let _ = std::fs::remove_dir_all(&temp);
     if installe(dossier, m) {

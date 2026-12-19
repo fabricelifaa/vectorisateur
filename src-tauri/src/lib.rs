@@ -25,6 +25,93 @@ fn entete(requete: &tauri::ipc::Request<'_>, nom: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Identifiant de l'application : nom du dossier de ses données
+/// (%LOCALAPPDATA%\\fr.vectorisateur.bureau sous Windows,
+/// ~/Library/Application Support/fr.vectorisateur.bureau sous macOS).
+pub const IDENTIFIANT: &str = "fr.vectorisateur.bureau";
+
+/// Dossier du module d'IA, sans passer par la fenêtre (pour la ligne de commande).
+/// Même emplacement que celui de la fenêtre.
+pub fn dossier_ia_hors_fenetre() -> Option<std::path::PathBuf> {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share"))
+            })
+    }?;
+    Some(ia::dossier_module(base.join(IDENTIFIANT)))
+}
+
+/// Agrandit l'image par IA (si un modèle est demandé) puis la trace.
+/// Commun à la fenêtre et à la ligne de commande.
+pub fn vectoriser_image(
+    octets: &[u8],
+    reglages: &Reglages,
+    modele: Option<ia::Modele>,
+    economie: bool,
+    dossier: &std::path::Path,
+) -> Result<Resultat, String> {
+    let debut = std::time::Instant::now();
+    let img = moteur::decoder(octets)?;
+    let origine = img.dimensions();
+    let mut note = String::new();
+    let mut img_trace = None;
+    if let Some(m) = modele {
+        let machine = ia::machine();
+        let profil = if economie {
+            ia::Profil::Modeste
+        } else {
+            machine.profil()
+        };
+        let p = ia::parametres(profil, &machine);
+        let nom = if m == ia::Modele::Esrgan {
+            "Real-ESRGAN"
+        } else {
+            "Real-CUGAN"
+        };
+        let cle = (empreinte(octets), format!("{m:?} {profil:?}"));
+        let deja = MEMOIRE_IA.lock().ok().and_then(|g| {
+            g.as_ref()
+                .filter(|(e, c, _, _)| *e == cle.0 && *c == cle.1)
+                .map(|(_, _, i, n)| (i.clone(), n.clone()))
+        });
+        if let Some((grand, n)) = deja {
+            note = n;
+            img_trace = Some(grand);
+        } else {
+            match ia::agrandir(dossier, m, &img, &p) {
+                Ok(Some(grand)) => {
+                    note = format!(
+                        "{nom} ×2 · réglages {:?} · {}",
+                        profil,
+                        if p.processeur {
+                            "processeur"
+                        } else {
+                            "carte graphique"
+                        }
+                    )
+                    .to_lowercase();
+                    if let Ok(mut g) = MEMOIRE_IA.lock() {
+                        *g = Some((cle.0, cle.1, grand.clone(), note.clone()));
+                    }
+                    img_trace = Some(grand);
+                }
+                Ok(None) => note = format!("image déjà grande : {nom} non utilisé"),
+                Err(e) => note = format!("{nom} non utilisé : {e}"),
+            }
+        }
+    }
+    let mut r = moteur::tracer_image(img_trace.unwrap_or(img), origine, reglages, debut)?;
+    r.ia = note;
+    Ok(r)
+}
+
 /// Dernier agrandissement par IA : (empreinte de l'image, modèle, profil, image agrandie, note).
 /// Retirer une couleur ou changer le lissage retrace la même image : l'IA n'est pas relancée.
 static MEMOIRE_IA: std::sync::Mutex<Option<(u64, String, image::RgbaImage, String)>> =
@@ -65,59 +152,7 @@ async fn vectoriser(
         .unwrap_or_default();
     let dossier = dossier_ia(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let debut = std::time::Instant::now();
-        let img = moteur::decoder(&octets)?;
-        let origine = img.dimensions();
-        let mut note = String::new();
-        let mut img_trace = None;
-        if let Some(m) = modele {
-            let machine = ia::machine();
-            let profil = if economie {
-                ia::Profil::Modeste
-            } else {
-                machine.profil()
-            };
-            let p = ia::parametres(profil, &machine);
-            let nom = if m == ia::Modele::Esrgan {
-                "Real-ESRGAN"
-            } else {
-                "Real-CUGAN"
-            };
-            let cle = (empreinte(&octets), format!("{m:?} {profil:?}"));
-            let deja = MEMOIRE_IA.lock().ok().and_then(|g| {
-                g.as_ref()
-                    .filter(|(e, c, _, _)| *e == cle.0 && *c == cle.1)
-                    .map(|(_, _, i, n)| (i.clone(), n.clone()))
-            });
-            if let Some((grand, n)) = deja {
-                note = n;
-                img_trace = Some(grand);
-            } else {
-                match ia::agrandir(&dossier, m, &img, &p) {
-                    Ok(Some(grand)) => {
-                        note = format!(
-                            "{nom} ×2 · réglages {:?} · {}",
-                            profil,
-                            if p.processeur {
-                                "processeur"
-                            } else {
-                                "carte graphique"
-                            }
-                        )
-                        .to_lowercase();
-                        if let Ok(mut g) = MEMOIRE_IA.lock() {
-                            *g = Some((cle.0, cle.1, grand.clone(), note.clone()));
-                        }
-                        img_trace = Some(grand);
-                    }
-                    Ok(None) => note = format!("image déjà grande : {nom} non utilisé"),
-                    Err(e) => note = format!("{nom} non utilisé : {e}"),
-                }
-            }
-        }
-        let mut r = moteur::tracer_image(img_trace.unwrap_or(img), origine, &reglages, debut)?;
-        r.ia = note;
-        Ok(r)
+        vectoriser_image(&octets, &reglages, modele, economie, &dossier)
     })
     .await
     .map_err(|e| e.to_string())?

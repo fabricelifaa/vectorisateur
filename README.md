@@ -7,16 +7,17 @@
 Petite application Windows gratuite qui transforme une image (logo, dessin, image d'anime) en **dessin vectoriel**, net à n'importe quelle taille.
 
 - Tout se passe sur l'ordinateur : **aucune image n'est envoyée sur internet**, pas de compte, pas d'abonnement.
-- Installateur d'environ 2 Mo, sans droits d'administrateur.
-- Windows 10 et 11, 64 bits.
+- Installateur d'environ 2,5 Mo, sans droits d'administrateur.
+- Windows 10 et 11, 64 bits. Une version Mac est préparée (voir « Version Mac »).
+- Avec une **ligne de commande** (`vectorisateur-cli`) pour traiter des images sans ouvrir la fenêtre.
 
-> Version actuelle : **0.5 (version d'essai)**. Tracé, choix du lissage, choix des couleurs (pastilles), agrandissement par IA (module optionnel) et exports SVG, PNG et PDF à la taille de l'image d'origine fonctionnent. Le retrait du fond et l'aperçu sur t-shirt arrivent dans les étapes suivantes.
+> Version actuelle : **0.6 (version d'essai)**. Tracé, choix du lissage, choix des couleurs (pastilles), ligne de commande, agrandissement par IA (module optionnel) et exports SVG, PNG et PDF à la taille de l'image d'origine fonctionnent. Le retrait du fond et l'aperçu sur t-shirt arrivent dans les étapes suivantes.
 
 ---
 
 ## Installer
 
-1. Double-cliquer sur `Vectorisateur_0.5.0_x64-setup.exe` (dossier `livraison`).
+1. Double-cliquer sur `Vectorisateur_0.6.0_x64-setup.exe` (dossier `livraison`).
 2. Windows affichera sans doute **« Windows a protégé votre ordinateur »** : l'application n'a pas de signature payante. Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 
@@ -71,6 +72,70 @@ Le modèle choisi se télécharge **une seule fois**, à la demande (environ 44 
 - Une image déjà plus grande que la limite du profil n'est pas confiée à l'IA : elle n'en a pas besoin.
 - Les deux programmes fonctionnent avec Vulkan, présent sur les cartes NVIDIA, AMD et Intel récentes avec des pilotes à jour.
 
+## Ligne de commande
+
+L'installateur Windows installe aussi **`vectorisateur-cli`**, pour traiter des images sans ouvrir la fenêtre (une seule ou tout un dossier, dans un script…). Les réglages sont les mêmes que dans la fenêtre.
+
+Après l'installation, ouvrir un **nouveau** terminal (PowerShell, Invite de commandes ou Terminal Windows) : la commande est connue partout.
+
+```sh
+vectorisateur-cli logo.png                          # logo-vectorise.svg, à côté de l'image
+vectorisateur-cli logo.png -f svg,png,pdf           # les trois formats d'un coup
+vectorisateur-cli *.jpg -o vectorises -l fort       # toutes les images JPG, lissage fort, dans « vectorises »
+vectorisateur-cli mes-images                         # toutes les images du dossier « mes-images »
+vectorisateur-cli logo.png --couleurs               # liste les couleurs trouvées (rien n'est enregistré)
+vectorisateur-cli logo.png -r "#da2221"             # retire une couleur (ses zones prennent la plus proche)
+vectorisateur-cli anime.jpg --ia cugan              # agrandissement par IA avant le tracé
+vectorisateur-cli --installer-ia cugan              # télécharge le modèle d'IA (une fois)
+vectorisateur-cli --aide                            # toutes les options
+```
+
+| Option | Rôle |
+| --- | --- |
+| `-f`, `--format` | `svg`, `png` ou `pdf`, plusieurs séparés par des virgules (défaut : `svg`) |
+| `-o`, `--sortie` | dossier où enregistrer (défaut : à côté de l'image) |
+| `-l`, `--lissage` | `faible`, `moyen` ou `fort` (défaut : `moyen`) |
+| `-r`, `--retirer` | couleurs à retirer, comme `"#da2221,#f1f1f1"` (les valeurs données par `--couleurs`) |
+| `-c`, `--couleurs` | affiche les couleurs trouvées et leur part de l'image, sans rien enregistrer |
+| `--ia` | `cugan` ou `esrgan` : agrandissement par IA (module installé depuis la fenêtre ou avec `--installer-ia`) |
+| `--econome` | réglages d'IA pour ordinateur modeste |
+| `--installer-ia` | télécharge le modèle d'IA indiqué, puis continue (ou s'arrête s'il n'y a pas d'image) |
+
+- Le fichier porte le nom de l'image suivi de `-vectorise` (`logo.png` → `logo-vectorise.svg`), à la taille de l'image d'origine. Un fichier du même nom est remplacé.
+- La commande affiche pour chaque image : taille, type détecté, couleurs, formes et temps, puis les fichiers écrits.
+- Code de sortie : 0 si tout s'est bien passé, 1 si une image au moins a échoué, 2 si la commande est mal écrite.
+- La ligne de commande partage le module d'IA de la fenêtre : un modèle installé d'un côté sert de l'autre.
+- La désinstallation retire la commande et la retire du « Path » de Windows (la liste des dossiers où Windows cherche les commandes). Les autres entrées du « Path » ne sont pas touchées.
+
+## Version Mac (MacBook)
+
+**Préparée, mais pas encore construite ni essayée.** Une application Mac ne peut être fabriquée que sur un Mac (outils d'Apple). Le code est prêt :
+
+- même fenêtre, même moteur, mêmes exports ;
+- module d'IA : versions Mac officielles des deux modèles (programmes « universels », puces Apple M1, M2… et Mac Intel), empreintes vérifiées comme sous Windows ;
+- détection de la puce : sur une puce Apple, la moitié de la mémoire est comptée comme mémoire graphique (elle est partagée) ;
+- ligne de commande incluse dans l'application.
+
+**Pour la construire, sur un Mac** (macOS 10.15 ou plus récent) :
+
+```sh
+xcode-select --install        # outils d'Apple (une fois, environ 1 à 2 Go)
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # Rust (une fois)
+# Node.js : depuis nodejs.org (une fois)
+npm install
+npx tauri build
+```
+
+Le fichier à donner est `src-tauri/target/release/bundle/dmg/Vectorisateur_0.6.0_<puce>.dmg`. Il est fait pour le type de Mac où il est construit (puce Apple ou Intel).
+
+**Pas de signature Apple.** La signature reconnue par Apple et la « notarisation » demandent un compte développeur payant (99 $ par an) : écarté, comme la signature payante sous Windows. L'application reçoit seulement une signature « locale ». À la première ouverture, macOS refusera de l'ouvrir ; il faut alors aller dans **Réglages Système → Confidentialité et sécurité**, puis cliquer sur **« Ouvrir quand même »** (une seule fois).
+
+**Ligne de commande sur Mac** : elle se trouve dans l'application. Pour la taper par son nom dans le Terminal :
+
+```sh
+sudo ln -s /Applications/Vectorisateur.app/Contents/Resources/vectorisateur-cli /usr/local/bin/vectorisateur-cli
+```
+
 ## Comment ça marche
 
 1. **Préparation.** Un lissage qui respecte les bords (filtre bilatéral) efface le grain à l'intérieur des zones sans toucher aux contours. Puis une petite image est agrandie (jusqu'à environ 1 600 pixels de côté) puis très légèrement lissée. Ainsi le tracé ne suit plus l'escalier des pixels et les défauts du JPG s'effacent.
@@ -84,17 +149,19 @@ Le modèle choisi se télécharge **une seule fois**, à la demande (environ 44 
 
 Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 formes, 1,7 s (la référence Printoclock donne 3 couleurs et 76 formes).
 
-## Limites connues (version 0.5)
+## Limites connues (version 0.6)
 
 | Point | Objectif du cahier | Mesuré aujourd'hui |
 | --- | --- | --- |
-| Poids de l'installateur | < 15 Mo | **2,2 Mo** ✔ (module d'IA à part, à la demande) |
+| Poids de l'installateur | < 15 Mo | **2,5 Mo** ✔ (ligne de commande comprise ; module d'IA à part, à la demande) |
 | Ouverture | < 2 s | 0,1 s ✔, mais ~27 s la toute première fois (antivirus) |
 | Logo ~1 000 × 1 000 | aperçu < 1 s | **1,8 s** ✘ (à accélérer) |
 | Illustration 735 × 1 002 (lissage moyen) | — | 3,8 s, 5 860 formes, SVG de 2,8 Mo (0.4 : 4,2 s, 7 460 formes, 3,2 Mo) |
 | Taille des exports | taille d'origine | **exacte** (735 × 1 002 px vérifiés sur PNG et SVG) ✔ |
 
 - **IA mesurée sur un seul PC** (RTX 4060) : 1,3 à 3,8 s par image avec la carte graphique ; **23 s** pour le logo 736 × 736 sur le processeur seul (i7 8 cœurs). Sur un vrai PC modeste, le temps n'a pas été mesuré : sans carte graphique, compter probablement bien plus.
+- **Version Mac : ni construite ni essayée** (il faut un Mac). Le module d'IA pour Mac n'a pas été lancé une seule fois.
+- Ligne de commande : l'option `--ia` n'a pas été essayée depuis la ligne de commande (elle utilise le même code que la fenêtre, essayé, mais le module n'était pas installé sur l'ordinateur d'essai).
 - Le choix automatique *aplats / illustration* n'a été réglé que sur deux images. Il sera vérifié sur la série d'essais de 20 images.
 - Le fond de l'image est gardé (il n'est pas encore rendu transparent) : l'option « retirer le fond » vient à l'étape 2.
 - Les traits et la palette des illustrations ont été réglés sur **une seule image d'anime**, aux traits doux : à vérifier sur des images aux traits noirs francs (série d'essais).
@@ -123,7 +190,9 @@ npm install                  # installe l'outil Tauri (une fois)
 npx tauri build              # construit l'application et l'installateur
 ```
 
-L'installateur est produit dans `src-tauri/target/release/bundle/nsis/`. La première construction prend environ 6 minutes, les suivantes 2 à 3 minutes.
+L'installateur est produit dans `src-tauri/target/release/bundle/nsis/`. La ligne de commande est construite d'abord (`beforeBuildCommand`), puis ajoutée à l'installateur avec ses réglages Windows (`tauri.windows.conf.json`, `windows/hooks.nsh` pour le « Path »). Pour Mac, voir « Version Mac » (`tauri.macos.conf.json`).
+
+Pour essayer la ligne de commande sans installer : `cargo run --release --bin vectorisateur-cli -- --aide` dans `src-tauri`. La première construction prend environ 6 minutes, les suivantes 2 à 3 minutes.
 
 ### Banc d'essai (sans fenêtre)
 
@@ -148,7 +217,10 @@ cargo run --release --example banc -- ../essais/sorties ../essais/etalons/file-2
 | `src-tauri/src/traits.rs` | Traits de contour des illustrations : repérage, effacement, couche à part |
 | `src-tauri/src/export.rs` | Exports SVG, PNG et PDF à la taille d'origine |
 | `src-tauri/src/ia.rs` | Module d'IA : téléchargement vérifié, détection du PC, profils, agrandissement |
-| `src-tauri/src/lib.rs` | Commandes appelées par la fenêtre (tracer, enregistrer) |
+| `src-tauri/src/lib.rs` | Commandes appelées par la fenêtre (tracer, enregistrer), tracé avec IA commun à la fenêtre et à la ligne de commande |
+| `src-tauri/src/bin/cli.rs` | Ligne de commande `vectorisateur-cli` |
+| `src-tauri/windows/hooks.nsh` | Installateur Windows : ajout et retrait du dossier dans le « Path » |
+| `src-tauri/tauri.windows.conf.json`, `tauri.macos.conf.json` | Réglages propres à Windows (ligne de commande, « Path ») et à Mac (paquet .dmg, icône .icns, signature locale) |
 | `src-tauri/examples/banc.rs` | Banc d'essai en ligne de commande |
 | `src-tauri/examples/export.rs` | Essai des trois exports sur un SVG |
 | `src-tauri/tauri.conf.json` | Fenêtre, installateur, icône |

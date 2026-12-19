@@ -166,7 +166,7 @@ async function chargerEtatIa() {
   const go = (mo) => (mo / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
   const video = m.memoire_video_mo >= 1000 ? ` (${go(m.memoire_video_mo)} Go)` : "";
   const profil = $("economie").checked ? "modeste (forcé)" : PROFILS[etatIa.profil];
-  $("ia-machine").textContent = `PC détecté : ${m.carte}${video}, ${go(m.memoire_mo)} Go de mémoire → réglages ${profil}.`;
+  $("ia-machine").textContent = `Ordinateur détecté : ${m.carte}${video}, ${go(m.memoire_mo)} Go de mémoire → réglages ${profil}.`;
   majModuleIa();
 }
 
@@ -252,7 +252,7 @@ window.addEventListener("paste", (e) => {
 // Choisir
 $("choisir").addEventListener("change", (e) => ouvrir(e.target.files[0]));
 
-// Enregistrer : fenêtre « Enregistrer sous » de Windows, puis notification.
+// Enregistrer : fenêtre « Enregistrer sous » du système, puis notification.
 $("exporter").addEventListener("click", async () => {
   if (!resultat) return;
   const format = $("format").value;
