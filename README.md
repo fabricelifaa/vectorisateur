@@ -1,6 +1,6 @@
 # Vectorisateur
 
-Petite application Windows gratuite qui transforme une image (logo, dessin, image d'anime) en **dessin vectoriel**, net à n'importe quelle taille, pour l'impression sur t-shirt (DTF en priorité).
+Petite application Windows gratuite qui transforme une image (logo, dessin, image d'anime) en **dessin vectoriel**, net à n'importe quelle taille.
 
 - Tout se passe sur l'ordinateur : **aucune image n'est envoyée sur internet**, pas de compte, pas d'abonnement.
 - Installateur d'environ 2 Mo, sans droits d'administrateur.
