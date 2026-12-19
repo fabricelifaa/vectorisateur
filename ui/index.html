@@ -10,7 +10,8 @@
   <header>
     <img src="logo.svg" alt="" width="28" height="28">
     <h1>Vectorisateur</h1>
-    <span class="etape">Version d'essai · étape 1</span>
+    <span class="etape">Version d'essai 0.2</span>
+    <button id="reset" class="bouton secondaire" disabled title="Vider les images et repartir de zéro">↺ Nouvelle image</button>
   </header>
 
   <main>
@@ -37,16 +38,20 @@
       <h2>Résultat</h2>
       <dl>
         <dt>Image</dt><dd id="info-taille">—</dd>
+        <dt>Type détecté</dt><dd id="info-mode">—</dd>
+        <dt>Couleurs</dt><dd id="info-couleurs">—</dd>
         <dt>Formes</dt><dd id="info-formes">—</dd>
         <dt>Temps du tracé</dt><dd id="info-temps">—</dd>
       </dl>
       <p id="message" role="status"></p>
-      <label class="bouton secondaire">Autre image…
-        <input id="choisir2" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" hidden>
-      </label>
       <button id="exporter" class="bouton" disabled>Enregistrer le SVG</button>
     </aside>
   </main>
+
+  <div id="notification" role="status" aria-live="polite" hidden>
+    <strong id="notif-titre"></strong>
+    <span id="notif-texte"></span>
+  </div>
 
   <script src="main.js"></script>
 </body>

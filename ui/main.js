@@ -1,46 +1,83 @@
-// Fenêtre du Vectorisateur (étape 1) : déposer une image, la tracer, afficher, enregistrer.
+// Fenêtre du Vectorisateur : déposer une image, la tracer, afficher, enregistrer, recommencer.
 const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
 const vues = $("vues");
 let svgCourant = null;
 let nomCourant = "dessin";
+let urlOriginal = null;
+let numeroTrace = 0; // pour ignorer un tracé lancé avant un « Nouvelle image »
 
 async function traiter(fichier) {
-  if (!fichier || !/\.(png|jpe?g|webp|bmp)$/i.test(fichier.name) && !fichier.type.startsWith("image/")) {
+  if (!fichier || (!/\.(png|jpe?g|webp|bmp)$/i.test(fichier.name) && !fichier.type.startsWith("image/"))) {
     return montrerMessage("Ce fichier n'est pas une image PNG, JPG, WEBP ou BMP.", true);
   }
+  vider();
+  const numero = ++numeroTrace;
   nomCourant = (fichier.name || "dessin").replace(/\.[^.]+$/, "");
   vues.classList.remove("vide");
-  $("cadre-original").innerHTML = "";
+  $("reset").disabled = false;
+  urlOriginal = URL.createObjectURL(fichier);
   const img = new Image();
-  img.src = URL.createObjectURL(fichier);
+  img.src = urlOriginal;
   $("cadre-original").append(img);
   $("cadre-resultat").classList.add("attente");
-  $("exporter").disabled = true;
   montrerMessage("Tracé en cours…");
 
   try {
     const octets = new Uint8Array(await fichier.arrayBuffer());
-    const r = await invoke("vectoriser", octets);
+    const r = await invoke("vectoriser", octets, { headers: { reglages: "{}" } });
+    if (numero !== numeroTrace) return; // l'image a été remplacée entre-temps
     svgCourant = r.svg;
     $("cadre-resultat").innerHTML = r.svg;
-    const svg = $("cadre-resultat").querySelector("svg");
-    if (svg && !svg.hasAttribute("viewBox")) svg.setAttribute("viewBox", `0 0 ${r.largeur} ${r.hauteur}`);
     $("info-taille").textContent = `${r.largeur} × ${r.hauteur} px`;
+    $("info-mode").textContent = r.mode === "aplats" ? "Logo / aplats" : "Illustration";
+    $("info-couleurs").textContent = r.couleurs.length ? String(r.couleurs.length) : "nuances libres";
     $("info-formes").textContent = r.formes.toLocaleString("fr-FR");
     $("info-temps").textContent = `${(r.millisecondes / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} s`;
     $("exporter").disabled = false;
     montrerMessage("");
   } catch (e) {
-    montrerMessage(String(e), true);
+    if (numero === numeroTrace) montrerMessage(String(e), true);
   } finally {
-    $("cadre-resultat").classList.remove("attente");
+    if (numero === numeroTrace) $("cadre-resultat").classList.remove("attente");
   }
 }
+
+// Vide les deux vues et les informations.
+function vider() {
+  numeroTrace++;
+  svgCourant = null;
+  if (urlOriginal) URL.revokeObjectURL(urlOriginal);
+  urlOriginal = null;
+  $("cadre-original").innerHTML = "";
+  $("cadre-resultat").innerHTML = "";
+  $("cadre-resultat").classList.remove("attente");
+  for (const id of ["info-taille", "info-mode", "info-couleurs", "info-formes", "info-temps"]) $(id).textContent = "—";
+  $("exporter").disabled = true;
+  $("choisir").value = ""; // permet de rechoisir le même fichier
+  montrerMessage("");
+}
+
+// Bouton « Nouvelle image » : tout effacer et revenir à la zone de dépôt.
+$("reset").addEventListener("click", () => {
+  vider();
+  vues.classList.add("vide");
+  $("reset").disabled = true;
+});
 
 function montrerMessage(texte, erreur = false) {
   $("message").textContent = texte;
   $("message").classList.toggle("erreur", erreur);
+}
+
+let minuteurNotif;
+function notifier(titre, texte, erreur = false) {
+  $("notif-titre").textContent = titre;
+  $("notif-texte").textContent = texte;
+  $("notification").classList.toggle("erreur", erreur);
+  $("notification").hidden = false;
+  clearTimeout(minuteurNotif);
+  minuteurNotif = setTimeout(() => ($("notification").hidden = true), 6000);
 }
 
 // Déposer
@@ -53,14 +90,18 @@ window.addEventListener("paste", (e) => {
   if (f) traiter(new File([f], "image-collee.png", { type: f.type }));
 });
 // Choisir
-for (const id of ["choisir", "choisir2"]) $(id).addEventListener("change", (e) => traiter(e.target.files[0]));
+$("choisir").addEventListener("change", (e) => traiter(e.target.files[0]));
 
-// Enregistrer le SVG (passe par la fenêtre « Enregistrer sous » de Windows)
-$("exporter").addEventListener("click", () => {
+// Enregistrer : fenêtre « Enregistrer sous » de Windows, puis notification.
+$("exporter").addEventListener("click", async () => {
   if (!svgCourant) return;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([svgCourant], { type: "image/svg+xml" }));
-  a.download = `${nomCourant}-vectorise.svg`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $("exporter").disabled = true;
+  try {
+    const chemin = await invoke("enregistrer_svg", { svg: svgCourant, nom: `${nomCourant}-vectorise` });
+    if (chemin) notifier("✓ Fichier enregistré sur ton ordinateur", chemin);
+  } catch (e) {
+    notifier("L'enregistrement a échoué", String(e), true);
+  } finally {
+    $("exporter").disabled = !svgCourant;
+  }
 });

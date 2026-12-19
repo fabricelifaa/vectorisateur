@@ -1,7 +1,7 @@
 # Licences des briques du Vectorisateur
 
 Règle du projet : uniquement des licences qui permettent de donner l'application sans publier son code. Potrace (GPL) est écarté.
-Relevé fait le 2026-12-19 avec `cargo tree` (version Windows 64 bits). **Aucune licence GPL, LGPL ou AGPL.**
+Relevé fait le 2026-12-19 (mis à jour pour la version 0.2) avec `cargo tree` (version Windows 64 bits). **Aucune licence GPL, LGPL ou AGPL.**
 
 ## Briques principales
 
@@ -12,8 +12,10 @@ Relevé fait le 2026-12-19 avec `cargo tree` (version Windows 64 bits). **Aucune
 | VTracer | 0.6.5 | Tracé des formes | MIT ou Apache 2.0 |
 | visioncortex | 0.8.10 | Bibliothèque de base de VTracer | MIT ou Apache 2.0 |
 | image | 0.25.10 | Lecture PNG, JPG, WEBP, BMP | MIT ou Apache 2.0 |
+| tauri-plugin-dialog / rfd | 2.9.0 / 0.18.0 | Fenêtre « Enregistrer sous » de Windows | MIT ou Apache 2.0 / MIT |
+| serde_json | 1.0 | Lecture des réglages | MIT ou Apache 2.0 |
+| resvg | 0.51.0 | Rendu des planches du banc d'essai (outil de travail, pas dans l'application pour l'instant) | MIT ou Apache 2.0 |
 | svg2pdf | — | Export PDF (étape 4, pas encore ajouté) | MIT ou Apache 2.0, à revérifier à l'ajout |
-| resvg | — | Export PNG (étape 4, pas encore ajouté) | à vérifier à l'ajout |
 | NSIS | fourni par Tauri | Fabrication de l'installateur (outil, pas intégré au programme) | zlib |
 
 ## Licences à surveiller (toutes compatibles)
@@ -96,6 +98,7 @@ Relevé fait le 2026-12-19 avec `cargo tree` (version Windows 64 bits). **Aucune
 | getrandom v0.4.4 | MIT OR Apache-2.0 |
 | gif v0.11.4 | MIT/Apache-2.0 |
 | glob v0.3.4 | MIT OR Apache-2.0 |
+| hashbrown v0.12.3 | MIT OR Apache-2.0 |
 | hashbrown v0.17.2 | MIT OR Apache-2.0 |
 | heck v0.5.0 | MIT OR Apache-2.0 |
 | html5ever v0.40.1 | MIT OR Apache-2.0 |
@@ -115,6 +118,7 @@ Relevé fait le 2026-12-19 avec `cargo tree` (version Windows 64 bits). **Aucune
 | image v0.23.14 | MIT |
 | image v0.25.10 | MIT OR Apache-2.0 |
 | image-webp v0.2.5 | MIT OR Apache-2.0 |
+| indexmap v1.9.3 | Apache-2.0 OR MIT |
 | indexmap v2.15.0 | Apache-2.0 OR MIT |
 | infer v0.22.0 | MIT |
 | itertools v0.8.2 | MIT/Apache-2.0 |
@@ -168,6 +172,7 @@ Relevé fait le 2026-12-19 avec `cargo tree` (version Windows 64 bits). **Aucune
 | regex v1.13.2 | MIT OR Apache-2.0 |
 | regex-automata v0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax v0.8.12 | MIT OR Apache-2.0 |
+| rfd v0.18.0 | MIT |
 | roots v0.0.6 | BSD-2-Clause |
 | rustc-hash v2.1.5 | Apache-2.0 OR MIT |
 | same-file v1.0.6 | Unlicense/MIT |
@@ -205,6 +210,8 @@ Relevé fait le 2026-12-19 avec `cargo tree` (version Windows 64 bits). **Aucune
 | tauri v2.13.1 | Apache-2.0 OR MIT |
 | tauri-codegen v2.8.1 | Apache-2.0 OR MIT |
 | tauri-macros v2.8.1 | Apache-2.0 OR MIT |
+| tauri-plugin-dialog v2.9.0 | Apache-2.0 OR MIT |
+| tauri-plugin-fs v2.8.0 | Apache-2.0 OR MIT |
 | tauri-runtime v2.13.1 | Apache-2.0 OR MIT |
 | tauri-runtime-wry v2.14.0 | Apache-2.0 OR MIT |
 | tauri-utils v2.11.1 | Apache-2.0 OR MIT |
@@ -233,7 +240,7 @@ Relevé fait le 2026-12-19 avec `cargo tree` (version Windows 64 bits). **Aucune
 | utf8_iter v1.1.0 | Apache-2.0 OR MIT |
 | uuid v1.29.3 | Apache-2.0 OR MIT |
 | vec_map v0.8.2 | MIT/Apache-2.0 |
-| vectorisateur v0.1.0 (E:\Documents\fab2dev\voodooengine\src-tauri) | MIT OR Apache-2.0 |
+| vectorisateur v0.2.0 (E:\Documents\fab2dev\voodooengine\src-tauri) | MIT OR Apache-2.0 |
 | visioncortex v0.8.10 | MIT OR Apache-2.0 |
 | vtracer v0.6.5 | MIT OR Apache-2.0 |
 | walkdir v2.5.1 | Unlicense/MIT |

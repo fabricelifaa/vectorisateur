@@ -1,21 +1,82 @@
-//! Banc d'essai sans fenêtre : trace une ou plusieurs images et écrit les SVG.
-//! Usage : cargo run --release --example banc -- dossier_sortie image1 [image2 ...]
+//! Banc d'essai sans fenêtre.
+//! Trace une image avec plusieurs jeux de réglages et fabrique une planche de
+//! comparaison : vue entière + agrandissement à 800 % d'une zone, côte à côte.
+//!
+//! Usage :
+//!   cargo run --release --example banc -- SORTIE IMAGE X,Y,L,H VARIANTE...
+//!   VARIANTE = nom  ou  nom:cle=valeur,cle=valeur   (clés = champs de Reglages)
+//!   X,Y,L,H  = zone à agrandir, en pixels de l'image d'origine.
+
+use image::{imageops, Rgba, RgbaImage};
 use std::{env, fs, path::Path};
+use vectorisateur_lib::moteur::{tracer, Reglages};
+
+const ZOOM: u32 = 8;
+const VUE: u32 = 420;
+
+/// Rend le SVG à l'échelle « echelle » (par rapport à l'image d'origine), en ne
+/// gardant que la zone (x, y, l, h) donnée en pixels d'origine.
+fn rendu_svg(svg: &str, echelle: f32, x: u32, y: u32, l: u32, h: u32) -> RgbaImage {
+    let arbre = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default(), &resvg::usvg::Resolvers::default()).unwrap();
+    let (lp, hp) = ((l as f32 * echelle).round() as u32, (h as f32 * echelle).round() as u32);
+    let mut pix = resvg::tiny_skia::Pixmap::new(lp, hp).unwrap();
+    pix.fill(resvg::tiny_skia::Color::WHITE);
+    let t = resvg::tiny_skia::Transform::from_translate(-(x as f32) * echelle, -(y as f32) * echelle).pre_scale(echelle, echelle);
+    resvg::render(&arbre, t, &mut pix.as_mut());
+    RgbaImage::from_raw(lp, hp, pix.take()).unwrap()
+}
+
+fn lire_variante(spec: &str) -> (String, Reglages) {
+    let (nom, reste) = spec.split_once(':').unwrap_or((spec, ""));
+    let mut json = serde_json::to_value(Reglages::default()).unwrap();
+    for paire in reste.split(',').filter(|p| !p.is_empty()) {
+        let (k, v) = paire.split_once('=').expect("cle=valeur");
+        let val: serde_json::Value = serde_json::from_str(v).unwrap_or(serde_json::Value::String(v.into()));
+        json[k] = val;
+    }
+    (nom.to_string(), serde_json::from_value(json).expect("réglage inconnu"))
+}
 
 fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
-    let (sortie, images) = args.split_first().expect("usage : banc dossier_sortie image...");
+    let a: Vec<String> = env::args().skip(1).collect();
+    let (sortie, image, zone) = (&a[0], &a[1], &a[2]);
+    let z: Vec<u32> = zone.split(',').map(|v| v.parse().unwrap()).collect();
+    let (zx, zy, zl, zh) = (z[0], z[1], z[2], z[3]);
     fs::create_dir_all(sortie).unwrap();
-    for chemin in images {
-        let octets = fs::read(chemin).expect("lecture impossible");
-        match vectorisateur_lib::tracer(&octets) {
-            Ok(r) => {
-                let nom = Path::new(chemin).file_stem().unwrap().to_string_lossy();
-                let dest = Path::new(sortie).join(format!("{nom}.svg"));
-                fs::write(&dest, &r.svg).unwrap();
-                println!("{nom} : {}x{} px, {} formes, {} ms -> {}", r.largeur, r.hauteur, r.formes, r.millisecondes, dest.display());
-            }
-            Err(e) => println!("{chemin} : ERREUR {e}"),
-        }
+    let octets = fs::read(image).unwrap();
+    let orig = image::load_from_memory(&octets).unwrap().to_rgba8();
+    let (l, h) = orig.dimensions();
+    let echelle_vue = VUE as f32 / l.max(h) as f32;
+    let (vl, vh) = ((l as f32 * echelle_vue) as u32, (h as f32 * echelle_vue) as u32);
+
+    let mut colonnes: Vec<(String, RgbaImage, RgbaImage)> = Vec::new();
+    // Colonne 1 : l'original (zone agrandie au plus proche, on voit les pixels).
+    let vue_o = imageops::resize(&orig, vl, vh, imageops::FilterType::Triangle);
+    let zoom_o = imageops::resize(&imageops::crop_imm(&orig, zx, zy, zl, zh).to_image(), zl * ZOOM, zh * ZOOM, imageops::FilterType::Nearest);
+    colonnes.push(("original".into(), vue_o, zoom_o));
+
+    let stem = Path::new(image).file_stem().unwrap().to_string_lossy().to_string();
+    for spec in &a[3..] {
+        let (nom, r) = lire_variante(spec);
+        let res = tracer(&octets, &r).unwrap();
+        fs::write(Path::new(sortie).join(format!("{stem}-{nom}.svg")), &res.svg).unwrap();
+        let ko = res.svg.len() / 1024;
+        println!("{stem} {nom:>12} [{}] : {:>6} formes  {:>6} ms  {:>6} Ko  {} couleurs {:?}", res.mode, res.formes, res.millisecondes, ko, res.couleurs.len(), res.couleurs.iter().take(6).collect::<Vec<_>>());
+        let vue = rendu_svg(&res.svg, echelle_vue, 0, 0, l, h);
+        let zoom = rendu_svg(&res.svg, ZOOM as f32, zx, zy, zl, zh);
+        colonnes.push((nom, vue, zoom));
     }
+
+    // Planche : une ligne de vues entières, une ligne de zooms.
+    let lc = vl.max(zl * ZOOM) + 10;
+    let planche_h = vh + zh * ZOOM + 20;
+    let mut planche = RgbaImage::from_pixel(lc * colonnes.len() as u32, planche_h, Rgba([90, 90, 90, 255]));
+    for (i, (_, vue, zoom)) in colonnes.iter().enumerate() {
+        let x = i as u32 * lc;
+        imageops::overlay(&mut planche, vue, x as i64, 0);
+        imageops::overlay(&mut planche, zoom, x as i64, (vh + 10) as i64);
+    }
+    let dest = Path::new(sortie).join(format!("{stem}-planche.png"));
+    planche.save(&dest).unwrap();
+    println!("planche : {} (colonnes : {})", dest.display(), colonnes.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(" | "));
 }
