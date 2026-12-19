@@ -12,7 +12,7 @@ Petite application Windows gratuite qui transforme une image (logo, dessin, imag
 
 ## Installer
 
-1. Double-cliquer sur `Vectorisateur_0.4.0_x64-setup.exe` (dossier `livraison`).
+1. Double-cliquer sur `Vectorisateur_0.4.1_x64-setup.exe` (dossier `livraison`).
 2. Windows affichera sans doute **« Windows a protégé votre ordinateur »** : l'application n'a pas de signature payante. Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 
@@ -55,7 +55,7 @@ Le modèle choisi se télécharge **une seule fois**, à la demande (environ 44 
 | --- | --- | --- |
 | Puissant | carte graphique avec au moins ~4 Go | tuiles automatiques, modèle Real-ESRGAN complet, images jusqu'à 1 600 px |
 | Moyen | petite carte graphique, ou puce intégrée avec au moins 8 Go de mémoire | tuiles de 200 px, modèle Real-ESRGAN léger, images jusqu'à 1 200 px |
-| Modeste | le reste | tuiles de 64 px, modèle léger, un seul fil de calcul, images jusqu'à 900 px ; Real-CUGAN tourne sur le processeur s'il n'y a aucune carte graphique |
+| Modeste | le reste | tuiles de 64 px, modèle léger, un seul fil de calcul, images jusqu'à 1 200 px ; sans aucune carte graphique : Real-CUGAN seul, sur le processeur, tuiles de 192 px, images jusqu'à 800 px (Real-ESRGAN a besoin d'une carte graphique) |
 
 - La case **« Mode économe (PC modeste) »** force le profil modeste.
 - Si la carte graphique refuse (pilote trop ancien, mémoire insuffisante), l'application réessaie avec des tuiles plus petites, puis sur le processeur (Real-CUGAN). Si rien ne marche, le tracé se fait sans IA et un message le dit.
@@ -82,7 +82,7 @@ Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 for
 | Illustration 735 × 1 002 (lissage moyen) | — | 4,2 s, 7 500 formes, SVG de 3,2 Mo |
 | Taille des exports | taille d'origine | **exacte** (735 × 1 002 px vérifiés sur PNG et SVG) ✔ |
 
-- **L'agrandissement par IA n'a pas encore été essayé de bout en bout** : son exécution n'a pas pu être testée pendant la construction. Le temps de calcul et le gain réel sur le tracé restent à mesurer.
+- **IA mesurée sur un seul PC** (RTX 4060) : 1,3 à 3,8 s par image avec la carte graphique ; **23 s** pour le logo 736 × 736 sur le processeur seul (i7 8 cœurs). Sur un vrai PC modeste, le temps n'a pas été mesuré : sans carte graphique, compter probablement bien plus.
 - Le choix automatique *aplats / illustration* n'a été réglé que sur deux images. Il sera vérifié sur la série d'essais de 20 images.
 - Le fond de l'image est gardé (il n'est pas encore rendu transparent) : l'option « retirer le fond » vient à l'étape 2.
 - Pas encore de palette modifiable, d'aperçu sur t-shirt, d'alerte « détails trop fins », ni de version anglaise.

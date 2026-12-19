@@ -9,7 +9,7 @@
 
 use image::{imageops, Rgba, RgbaImage};
 use std::{env, fs, path::Path};
-use vectorisateur_lib::moteur::{tracer, Reglages};
+use vectorisateur_lib::moteur::{decoder, tracer, tracer_image, Reglages};
 
 const ZOOM: u32 = 8;
 const VUE: u32 = 420;
@@ -26,17 +26,19 @@ fn rendu_svg(svg: &str, echelle: f32, x: u32, y: u32, l: u32, h: u32) -> RgbaIma
     RgbaImage::from_raw(lp, hp, pix.take()).unwrap()
 }
 
-fn lire_variante(spec: &str) -> (String, Reglages) {
+/// Renvoie aussi `source` : une image déjà agrandie (par l'IA) à tracer à la place.
+fn lire_variante(spec: &str) -> (String, Reglages, Option<String>) {
     let (nom, reste) = spec.split_once(':').unwrap_or((spec, ""));
+    let source = reste.split(',').find_map(|p| p.strip_prefix("source=")).map(str::to_string);
     // « niveau=N » choisit d'abord le niveau de lissage, les autres clés le modifient.
     let niveau = reste.split(',').find_map(|p| p.strip_prefix("niveau=")).and_then(|v| v.parse().ok()).unwrap_or(2);
     let mut json = serde_json::to_value(Reglages::niveau(niveau)).unwrap();
-    for paire in reste.split(',').filter(|p| !p.is_empty() && !p.starts_with("niveau=")) {
+    for paire in reste.split(',').filter(|p| !p.is_empty() && !p.starts_with("niveau=") && !p.starts_with("source=")) {
         let (k, v) = paire.split_once('=').expect("cle=valeur");
         let val: serde_json::Value = serde_json::from_str(v).unwrap_or(serde_json::Value::String(v.into()));
         json[k] = val;
     }
-    (nom.to_string(), serde_json::from_value(json).expect("réglage inconnu"))
+    (nom.to_string(), serde_json::from_value(json).expect("réglage inconnu"), source)
 }
 
 fn main() {
@@ -59,8 +61,11 @@ fn main() {
 
     let stem = Path::new(image).file_stem().unwrap().to_string_lossy().to_string();
     for spec in &a[3..] {
-        let (nom, r) = lire_variante(spec);
-        let res = tracer(&octets, &r).unwrap();
+        let (nom, r, source) = lire_variante(spec);
+        let res = match source {
+            Some(s) => tracer_image(decoder(&fs::read(&s).unwrap()).unwrap(), (l, h), &r, std::time::Instant::now()).unwrap(),
+            None => tracer(&octets, &r).unwrap(),
+        };
         fs::write(Path::new(sortie).join(format!("{stem}-{nom}.svg")), &res.svg).unwrap();
         let ko = res.svg.len() / 1024;
         println!("{stem} {nom:>12} [{}] : {:>6} formes  {:>6} ms  {:>6} Ko  {} couleurs {:?}", res.mode, res.formes, res.millisecondes, ko, res.couleurs.len(), res.couleurs.iter().take(6).collect::<Vec<_>>());

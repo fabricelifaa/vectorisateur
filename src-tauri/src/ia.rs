@@ -213,10 +213,14 @@ pub fn parametres(profil: Profil, machine: &Machine) -> Parametres {
         Profil::Puissant => Parametres { tuile: 0, fils: "1:2:2".into(), processeur: false, cote_max: 1600, esrgan_complet: true },
         Profil::Moyen => Parametres { tuile: 200, fils: "1:1:1".into(), processeur: false, cote_max: 1200, esrgan_complet: false },
         Profil::Modeste => Parametres {
-            tuile: 64,
+            // Petite carte : tuiles de 64 px (peu de mémoire vidéo). Processeur seul :
+            // la mémoire vive suffit pour des tuiles de 192 px, nettement plus rapides.
+            tuile: if machine.a_une_carte() { 64 } else { 192 },
             fils: "1:1:1".into(),
             processeur: !machine.a_une_carte(),
-            cote_max: 900,
+            // Sur le processeur seul, Real-CUGAN met ~18 s pour 735 × 1002 px sur un
+            // i7 de 8 cœurs (mesuré) : on limite davantage la taille.
+            cote_max: if machine.a_une_carte() { 1200 } else { 800 },
             esrgan_complet: false,
         },
     }
@@ -326,14 +330,20 @@ pub fn agrandir(
     if !installe(dossier, m) {
         return Err("Le module d'IA n'est pas installé.".into());
     }
+    if m == Modele::Esrgan && p.processeur {
+        return Err("Real-ESRGAN a besoin d'une carte graphique. Choisis Real-CUGAN, qui peut tourner sur le processeur.".into());
+    }
     let s = source(m);
     let base = dossier.join(s.dossier);
     let travail = std::env::temp_dir().join(format!("vectorisateur-ia-{}", std::process::id()));
     std::fs::create_dir_all(&travail).map_err(|e| e.to_string())?;
     let entree = travail.join("entree.png");
     let sortie = travail.join("sortie.png");
-    // La transparence est gardée à part : les modèles ne la traitent pas toujours bien.
-    img.save(&entree).map_err(|e| e.to_string())?;
+    // L'IA reçoit une image sans transparence : avec un canal de transparence,
+    // le modèle léger de Real-ESRGAN rend une image entièrement transparente
+    // (constaté le 2026-12-19). La transparence d'origine est remise ensuite.
+    image::DynamicImage::ImageRgba8(img.clone()).to_rgb8().save(&entree).map_err(|e| e.to_string())?;
+    let transparente = img.pixels().any(|px| px[3] < 255);
 
     // Essais successifs : réglages du profil, puis plus économes.
     let mut essais: Vec<(u32, bool)> = vec![(p.tuile, p.processeur)];
@@ -371,8 +381,12 @@ pub fn agrandir(
                 if grand.dimensions() != (l2, h2) {
                     grand = image::imageops::resize(&grand, l2, h2, image::imageops::FilterType::Triangle);
                 }
-                // Remet la transparence d'origine (agrandie simplement).
-                if img.pixels().any(|px| px[3] < 255) {
+                // Remet la transparence d'origine (agrandie simplement), ou une image opaque.
+                if !transparente {
+                    for g in grand.pixels_mut() {
+                        g[3] = 255;
+                    }
+                } else {
                     let alpha = image::imageops::resize(img, l2, h2, image::imageops::FilterType::CatmullRom);
                     for (g, a) in grand.pixels_mut().zip(alpha.pixels()) {
                         g[3] = a[3];
