@@ -99,24 +99,7 @@ fn main() {
         .to_string();
     for spec in &a[3..] {
         let (nom, r, source) = lire_variante(spec);
-        // Variante « vtracer… » : VTracer seul, avec ses réglages d'origine, sur
-        // l'image brute (pas de préparation), pour comparer.
-        let res = if nom.starts_with("vtracer") {
-            let debut = std::time::Instant::now();
-            let img = vtracer::ColorImage { pixels: orig.as_raw().clone(), width: l as usize, height: h as usize };
-            let svg = vtracer::convert(img, vtracer::Config::default()).unwrap();
-            vectorisateur_lib::moteur::Resultat {
-                formes: svg.paths.len(),
-                svg: svg.to_string(),
-                largeur: l,
-                hauteur: h,
-                couleurs: vec![],
-                palette: vec![],
-                mode: "vtracer seul".into(),
-                millisecondes: debut.elapsed().as_millis(),
-                ia: String::new(),
-            }
-        } else { match source {
+        let res = match source {
             Some(s) => tracer_image(
                 decoder(&fs::read(&s).unwrap()).unwrap(),
                 (l, h),
@@ -125,7 +108,7 @@ fn main() {
             )
             .unwrap(),
             None => tracer(&octets, &r).unwrap(),
-        } };
+        };
         fs::write(
             Path::new(sortie).join(format!("{stem}-{nom}.svg")),
             &res.svg,
