@@ -12,7 +12,7 @@ Petite application Windows gratuite qui transforme une image (logo, dessin, imag
 
 ## Installer
 
-1. Double-cliquer sur `Vectorisateur_0.4.1_x64-setup.exe` (dossier `livraison`).
+1. Double-cliquer sur `Vectorisateur_0.4.2_x64-setup.exe` (dossier `livraison`).
 2. Windows affichera sans doute **« Windows a protégé votre ordinateur »** : l'application n'a pas de signature payante. Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 

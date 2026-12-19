@@ -79,3 +79,7 @@ summary { cursor: pointer; font-weight: 600; }
 #ia-module[hidden] { display: none; }
 #info-ia { font-size: 12px; text-align: right; }
 details .aide { margin: 0; }
+
+/* La colonne défile au lieu de comprimer ses éléments (sinon la rangée
+   Faible / Moyen / Fort était écrasée à 0 px quand la section IA est ouverte). */
+aside > * { flex-shrink: 0; }
