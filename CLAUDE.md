@@ -80,4 +80,5 @@ Le choix technique du cahier (Tauri 2, langage Rust, moteur de tracé VTracer) d
 - 2026-12-19 : technique d'impression = **DTF** (film à transférer). Priorité : PNG transparent 300 ppp à la taille réelle, bords francs sans halo, vrais trous (le tissu doit se voir à travers), dégradés autorisés.
 - 2026-12-19 : premier étalon Printoclock = `essais/etalons/file-2.jpeg` → `file-2.pdf` (3 couleurs, fond gris opaque, blancs peints en gris par-dessus le noir, 19,5 cm = taille en pixels). La capture d'écran des réglages de l'outil manque encore.
 - 2026-12-19 : série d'essais de 20 images fournie plus tard. Icône : à proposer par Claude. Disque : environ 200 Go libres.
-- 2026-12-19 : Rust 1.100.1 (stable-msvc) installé avec rustup. Pas d'outils de construction Microsoft au départ (aucune installation Visual Studio trouvée). WebView2 déjà présent. Pas de winget sur l'ordinateur.
+- 2026-12-19 : Rust 1.100.1 (stable-msvc) installé avec rustup. Outils C++ déjà présents via Visual Studio Community 2026 **Insiders** (préversion, 18.12, MSVC 14.44 et 14.52, Windows SDK 10.0.26100) : `vswhere` ne le voit qu'avec `-prerelease`. Un programme Rust de test se construit et tourne. WebView2 déjà présent. Pas de winget.
+- 2026-12-19 : icône choisie = **A · La courbe** (`icone/A-courbe.svg`), version finale à l'étape 5.
