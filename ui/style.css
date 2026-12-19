@@ -69,8 +69,13 @@ aside { overflow-y: auto; }
 #exporter { margin-top: 0; }
 .champ { display: flex; flex-direction: column; gap: 4px; color: var(--doux); font-size: 12px; }
 .champ select, .champ input { font: inherit; font-size: 14px; color: var(--texte); background: var(--panneau); border: 1px solid var(--bord); border-radius: 6px; padding: 6px 8px; }
-.unite { display: flex; align-items: center; gap: 6px; color: var(--texte); font-size: 14px; }
-.unite input { width: 90px; }
-.raccourcis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.raccourcis button { font: inherit; font-size: 12px; padding: 5px 0; border: 1px solid var(--bord); border-radius: 6px; background: transparent; color: var(--texte); cursor: pointer; }
-.raccourcis button.actif { border-color: var(--accent); color: var(--accent); }
+details { border-top: 1px solid var(--bord); padding-top: 10px; }
+details[open] { display: flex; flex-direction: column; gap: 8px; }
+summary { cursor: pointer; font-weight: 600; }
+.petit-gris { font-weight: 400; color: var(--doux); font-size: 12px; }
+.case { display: flex; align-items: center; gap: 8px; }
+.lien { background: none; border: 0; padding: 0; color: var(--doux); text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+#ia-module { display: flex; flex-direction: column; gap: 6px; }
+#ia-module[hidden] { display: none; }
+#info-ia { font-size: 12px; text-align: right; }
+details .aide { margin: 0; }

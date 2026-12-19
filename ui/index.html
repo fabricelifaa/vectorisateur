@@ -10,7 +10,7 @@
   <header>
     <img src="logo.svg" alt="" width="28" height="28">
     <h1>Vectorisateur</h1>
-    <span class="etape">Version d'essai 0.3</span>
+    <span class="etape">Version d'essai 0.4</span>
     <button id="reset" class="bouton secondaire" disabled title="Vider les images et repartir de zéro">↺ Nouvelle image</button>
   </header>
 
@@ -42,6 +42,7 @@
         <dt>Couleurs</dt><dd id="info-couleurs">—</dd>
         <dt>Formes</dt><dd id="info-formes">—</dd>
         <dt>Temps du tracé</dt><dd id="info-temps">—</dd>
+        <dt>IA</dt><dd id="info-ia">—</dd>
       </dl>
       <p id="message" role="status"></p>
 
@@ -53,23 +54,34 @@
       </div>
       <p class="aide">Plus fort = contours plus doux, moins de petits détails.</p>
 
+      <details id="bloc-ia">
+        <summary>Agrandissement IA <span class="petit-gris">(option)</span></summary>
+        <p class="aide">Pour les petites images : l’IA agrandit l’image ×2 en reconstruisant des contours nets avant le tracé. Tout reste sur ton ordinateur.</p>
+        <label class="champ">Modèle
+          <select id="ia">
+            <option value="">Aucun</option>
+            <option value="cugan">Real-CUGAN – fidèle au dessin</option>
+            <option value="esrgan">Real-ESRGAN – plus lisse</option>
+          </select>
+        </label>
+        <label class="case"><input id="economie" type="checkbox"> Mode économe (PC modeste)</label>
+        <p id="ia-machine" class="aide">—</p>
+        <div id="ia-module" hidden>
+          <p id="ia-module-texte" class="aide"></p>
+          <button id="ia-installer" type="button" class="bouton secondaire">Télécharger le modèle</button>
+        </div>
+        <button id="ia-retirer" type="button" class="lien" hidden>Retirer ce modèle du disque</button>
+      </details>
+
       <div class="export">
         <h2>Enregistrer</h2>
         <label class="champ">Format
           <select id="format">
             <option value="svg">SVG – vectoriel</option>
-            <option value="png">PNG – 300 ppp (DTF)</option>
+            <option value="png">PNG – image</option>
             <option value="pdf">PDF – vectoriel</option>
           </select>
         </label>
-        <label class="champ">Largeur du tirage
-          <span class="unite"><input id="largeur" type="number" min="1" max="200" step="0.5" value="28"> cm</span>
-        </label>
-        <div class="raccourcis">
-          <button type="button" data-cm="10">Poitrine 10</button>
-          <button type="button" data-cm="28">Devant 28</button>
-          <button type="button" data-cm="32">Dos 32</button>
-        </div>
         <p id="dimensions" class="aide">—</p>
         <button id="exporter" class="bouton" disabled>Enregistrer en SVG</button>
       </div>

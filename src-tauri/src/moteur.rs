@@ -93,21 +93,29 @@ pub struct Resultat {
     /// Mode réellement utilisé : « aplats » ou « illustration ».
     pub mode: String,
     pub millisecondes: u128,
+    /// Ce que l'IA a fait (vide si elle n'a pas été demandée).
+    pub ia: String,
 }
 
-/// Agrandit et lisse l'image. Renvoie l'image préparée et le facteur appliqué.
-pub fn preparer(mut img: RgbaImage, r: &Reglages) -> (RgbaImage, u32) {
-    // Lissage qui respecte les bords, fait à la taille d'origine (plus rapide).
-    for _ in 0..r.bilateral {
-        img = bilateral(&img, 2, 1.5, r.bilateral_couleur);
+/// Agrandit et lisse l'image. `deja` = agrandissement déjà fait (par l'IA), 1 sinon.
+/// Renvoie l'image préparée et l'agrandissement total par rapport à l'image d'origine.
+pub fn preparer(mut img: RgbaImage, r: &Reglages, deja: u32) -> (RgbaImage, u32) {
+    let deja = deja.max(1);
+    // Lissage qui respecte les bords, fait avant l'agrandissement (plus rapide).
+    // Inutile après l'IA, qui a déjà nettoyé l'image.
+    if deja == 1 {
+        for _ in 0..r.bilateral {
+            img = bilateral(&img, 2, 1.5, r.bilateral_couleur);
+        }
     }
     let (l, h) = img.dimensions();
-    let cote = l.max(h).max(1);
-    let facteur = if r.cote_cible == 0 {
-        1
+    let cote_origine = (l.max(h) / deja).max(1);
+    let total = if r.cote_cible == 0 {
+        deja
     } else {
-        r.cote_cible.div_ceil(cote).clamp(1, r.agrandissement_max.max(1))
+        r.cote_cible.div_ceil(cote_origine).clamp(1, r.agrandissement_max.max(1)).max(deja)
     };
+    let facteur = (total / deja).max(1);
     let mut img = if facteur > 1 {
         // Catmull-Rom : agrandissement doux, sans les « rebonds » du Lanczos
         // qui créeraient des liserés clairs autour des traits noirs.
@@ -115,21 +123,37 @@ pub fn preparer(mut img: RgbaImage, r: &Reglages) -> (RgbaImage, u32) {
     } else {
         img
     };
-    let sigma = r.lissage * facteur as f32;
+    let total = deja * facteur;
+    let sigma = r.lissage * total as f32;
     if sigma > 0.05 {
         img = imageops::blur(&img, sigma);
     }
-    (img, facteur)
+    (img, total)
 }
 
 /// Lit l'image (PNG, JPG, WEBP, BMP), la prépare et la trace.
 pub fn tracer(octets: &[u8], r: &Reglages) -> Result<Resultat, String> {
     let debut = Instant::now();
-    let img = image::load_from_memory(octets)
+    let img = decoder(octets)?;
+    let taille = img.dimensions();
+    tracer_image(img, taille, r, debut)
+}
+
+/// Lit une image PNG, JPG, WEBP ou BMP.
+pub fn decoder(octets: &[u8]) -> Result<RgbaImage, String> {
+    Ok(image::load_from_memory(octets)
         .map_err(|e| format!("Image illisible : {e}"))?
-        .to_rgba8();
-    let (largeur, hauteur) = img.dimensions();
-    let (mut prepa, facteur) = preparer(img, r);
+        .to_rgba8())
+}
+
+/// Trace une image déjà lue. `origine` est la taille de l'image de départ
+/// (différente de celle de `img` quand l'IA l'a déjà agrandie).
+pub fn tracer_image(img: RgbaImage, origine: (u32, u32), r: &Reglages, debut: Instant) -> Result<Resultat, String> {
+    let (largeur, hauteur) = origine;
+    // Si l'image a déjà été agrandie (IA), le flou et les taches se règlent
+    // par rapport à l'image d'origine.
+    let deja = (img.width() / largeur.max(1)).max(1);
+    let (mut prepa, facteur) = preparer(img, r, deja);
     // Choix du mode : un dessin en aplats se résume à peu de couleurs franches.
     let mut couleurs = Vec::new();
     let voisin = if r.zones_unies { facteur * 2 } else { 0 };
@@ -186,6 +210,7 @@ pub fn tracer(octets: &[u8], r: &Reglages) -> Result<Resultat, String> {
         couleurs,
         mode: if aplats.is_some() { "aplats" } else { "illustration" }.into(),
         millisecondes: debut.elapsed().as_millis(),
+        ia: String::new(),
     })
 }
 

@@ -1,7 +1,7 @@
 # Licences des briques du Vectorisateur
 
 Règle du projet : uniquement des licences qui permettent de donner l'application sans publier son code. Potrace (GPL) est écarté.
-Relevé fait le 2026-12-19 (mis à jour pour la version 0.3) avec `cargo tree` (version Windows 64 bits). **Aucune licence GPL, LGPL ou AGPL.**
+Relevé fait le 2026-12-19 (mis à jour pour la version 0.4) avec `cargo tree` (version Windows 64 bits). **Aucune licence GPL, LGPL ou AGPL.**
 
 ## Briques principales
 
@@ -18,7 +18,23 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.3) avec `cargo tree` (
 | tiny-skia | 0.11.4 | Moteur de dessin utilisé par resvg | BSD-3-Clause |
 | svg2pdf / pdf-writer | 0.13.0 / 0.12.1 | Export PDF en vrais tracés | MIT ou Apache 2.0 |
 | png | 0.18.1 | Écriture du PNG avec la résolution 300 ppp | MIT ou Apache 2.0 |
+| sha2 | 0.11 | Vérification de l’empreinte du module d’IA téléchargé | MIT ou Apache 2.0 |
+| windows | 0.62 | Détection de la carte graphique et de la mémoire | MIT ou Apache 2.0 |
 | NSIS | fourni par Tauri | Fabrication de l'installateur (outil, pas intégré au programme) | zlib |
+
+## Module d’IA (optionnel, téléchargé à la demande, pas dans l’installateur)
+
+Téléchargé par l’utilisateur depuis les pages officielles GitHub, empreinte SHA-256 vérifiée. Licences lues dans les dépôts le 2026-12-19 :
+
+| Brique | Source | Licence |
+| --- | --- | --- |
+| Real-ESRGAN (modèles realesr-animevideov3, realesrgan-x4plus-anime) | github.com/xinntao/Real-ESRGAN, version v0.2.5.0 | BSD-3-Clause |
+| realesrgan-ncnn-vulkan (programme Windows) | github.com/xinntao/Real-ESRGAN-ncnn-vulkan | MIT (avec la licence MIT de realsr-ncnn-vulkan, nihui) |
+| Real-CUGAN (modèles, bilibili) | github.com/bilibili/ailab/Real-CUGAN | MIT |
+| realcugan-ncnn-vulkan (programme Windows) | github.com/nihui/realcugan-ncnn-vulkan, version 20220728 | MIT |
+| ncnn (moteur de calcul inclus dans les deux programmes) | Tencent/ncnn | BSD-3-Clause |
+
+Si un jour ces fichiers sont inclus dans l’installateur au lieu d’être téléchargés, il faudra joindre leurs textes de licence.
 
 ## Licences à surveiller (toutes compatibles)
 
@@ -265,7 +281,7 @@ Relevé fait le 2026-12-19 (mis à jour pour la version 0.3) avec `cargo tree` (
 | utf8_iter v1.1.0 | Apache-2.0 OR MIT |
 | uuid v1.29.3 | Apache-2.0 OR MIT |
 | vec_map v0.8.2 | MIT/Apache-2.0 |
-| vectorisateur v0.3.0 (E:\Documents\fab2dev\voodooengine\src-tauri) | MIT OR Apache-2.0 |
+| vectorisateur v0.4.0 (E:\Documents\fab2dev\voodooengine\src-tauri) | MIT OR Apache-2.0 |
 | visioncortex v0.8.10 | MIT OR Apache-2.0 |
 | vtracer v0.6.5 | MIT OR Apache-2.0 |
 | walkdir v2.5.1 | Unlicense/MIT |

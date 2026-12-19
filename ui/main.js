@@ -1,9 +1,8 @@
 // Fenêtre du Vectorisateur : déposer une image, la tracer, régler le lissage,
-// enregistrer en SVG, PNG ou PDF à la taille du tirage, recommencer.
+// enregistrer en SVG, PNG ou PDF à la taille d'origine de l'image, recommencer.
 const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
 const vues = $("vues");
-const PPP = 300;
 const FORMATS = { svg: "SVG", png: "PNG", pdf: "PDF" };
 
 let fichierCourant = null;
@@ -13,6 +12,12 @@ let urlOriginal = null;
 let numeroTrace = 0; // pour ignorer un tracé dépassé (nouvelle image, autre lissage)
 
 const niveau = () => document.querySelector("input[name=niveau]:checked").value;
+let etatIa = null; // carte graphique détectée, modèles installés
+// Modèle d’IA à utiliser : seulement s’il est choisi et installé.
+const iaActive = () => {
+  const m = $("ia").value;
+  return m && etatIa && etatIa[m] ? m : "";
+};
 
 async function ouvrir(fichier) {
   if (!fichier || (!/\.(png|jpe?g|webp|bmp)$/i.test(fichier.name) && !fichier.type.startsWith("image/"))) {
@@ -38,7 +43,11 @@ async function tracer() {
   montrerMessage("Tracé en cours…");
   try {
     const octets = new Uint8Array(await fichierCourant.arrayBuffer());
-    const r = await invoke("vectoriser", octets, { headers: { niveau: niveau() } });
+    const ia = iaActive();
+    if (ia) montrerMessage("Agrandissement par l’IA puis tracé…");
+    const r = await invoke("vectoriser", octets, {
+      headers: { niveau: niveau(), ia: ia || "aucune", economie: $("economie").checked ? "modeste" : "auto" },
+    });
     if (numero !== numeroTrace) return; // dépassé entre-temps
     resultat = r;
     $("cadre-resultat").innerHTML = r.svg;
@@ -47,8 +56,9 @@ async function tracer() {
     $("info-couleurs").textContent = r.couleurs.length ? String(r.couleurs.length) : "nuances libres";
     $("info-formes").textContent = r.formes.toLocaleString("fr-FR");
     $("info-temps").textContent = `${(r.millisecondes / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} s`;
+    $("info-ia").textContent = r.ia || "—";
     $("exporter").disabled = false;
-    montrerMessage("");
+    montrerMessage(r.ia && r.ia.includes("non utilisé") ? r.ia : "");
     majDimensions();
   } catch (e) {
     if (numero === numeroTrace) montrerMessage(String(e), true);
@@ -67,7 +77,7 @@ function vider() {
   $("cadre-original").innerHTML = "";
   $("cadre-resultat").innerHTML = "";
   $("cadre-resultat").classList.remove("attente");
-  for (const id of ["info-taille", "info-mode", "info-couleurs", "info-formes", "info-temps"]) $(id).textContent = "—";
+  for (const id of ["info-taille", "info-mode", "info-couleurs", "info-formes", "info-temps", "info-ia"]) $(id).textContent = "—";
   $("exporter").disabled = true;
   $("choisir").value = ""; // permet de rechoisir le même fichier
   montrerMessage("");
@@ -84,41 +94,86 @@ $("reset").addEventListener("click", () => {
 // Lissage : retracer l'image en cours avec le nouveau niveau.
 document.querySelectorAll("input[name=niveau]").forEach((r) => r.addEventListener("change", tracer));
 
-// Format et taille du tirage.
-function largeurCm() {
-  const v = parseFloat(String($("largeur").value).replace(",", "."));
-  return Number.isFinite(v) ? v : NaN;
-}
+// Format : le fichier garde la taille de l'image d'origine.
 function majDimensions() {
-  const format = $("format").value;
-  $("exporter").textContent = `Enregistrer en ${FORMATS[format]}`;
-  const cm = largeurCm();
-  document.querySelectorAll(".raccourcis button").forEach((b) => b.classList.toggle("actif", parseFloat(b.dataset.cm) === cm));
-  if (!(cm >= 1 && cm <= 200)) {
-    $("dimensions").textContent = "Largeur entre 1 et 200 cm.";
-    return;
-  }
-  if (!resultat) {
-    $("dimensions").textContent = "—";
-    return;
-  }
-  const hcm = (cm * resultat.hauteur) / resultat.largeur;
-  const f = (v) => v.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
-  let texte = `Tirage : ${f(cm)} × ${f(hcm)} cm`;
-  if (format === "png") {
-    const px = (v) => Math.round((v / 2.54) * PPP).toLocaleString("fr-FR");
-    texte += ` · ${px(cm)} × ${px(hcm)} px à ${PPP} ppp`;
-  }
-  $("dimensions").textContent = texte;
+  $("exporter").textContent = `Enregistrer en ${FORMATS[$("format").value]}`;
+  $("dimensions").textContent = resultat
+    ? `Taille d'origine : ${resultat.largeur.toLocaleString("fr-FR")} × ${resultat.hauteur.toLocaleString("fr-FR")} px`
+    : "—";
 }
 $("format").addEventListener("change", majDimensions);
-$("largeur").addEventListener("input", majDimensions);
-document.querySelectorAll(".raccourcis button").forEach((b) =>
-  b.addEventListener("click", () => {
-    $("largeur").value = b.dataset.cm;
-    majDimensions();
-  })
-);
+
+// --- Agrandissement IA -------------------------------------------------------
+const NOMS_IA = { esrgan: "Real-ESRGAN", cugan: "Real-CUGAN" };
+const PROFILS = { puissant: "puissant", moyen: "moyen", modeste: "modeste" };
+
+async function chargerEtatIa() {
+  try {
+    etatIa = await invoke("etat_ia");
+  } catch (e) {
+    $("ia-machine").textContent = "Détection impossible : " + e;
+    return;
+  }
+  const m = etatIa.machine;
+  const go = (mo) => (mo / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
+  const video = m.memoire_video_mo >= 1000 ? ` (${go(m.memoire_video_mo)} Go)` : "";
+  const profil = $("economie").checked ? "modeste (forcé)" : PROFILS[etatIa.profil];
+  $("ia-machine").textContent = `PC détecté : ${m.carte}${video}, ${go(m.memoire_mo)} Go de mémoire → réglages ${profil}.`;
+  majModuleIa();
+}
+
+function majModuleIa() {
+  const m = $("ia").value;
+  const installe = m && etatIa && etatIa[m];
+  $("ia-module").hidden = !m || installe;
+  $("ia-retirer").hidden = !installe;
+  if (m && !installe) {
+    $("ia-module-texte").textContent = `${NOMS_IA[m]} n’est pas encore installé. Téléchargement unique d’environ 44 Mo depuis la page officielle du modèle (environ 15 Mo gardés sur le disque). Ton image, elle, n’est jamais envoyée.`;
+    $("ia-installer").textContent = `Télécharger ${NOMS_IA[m]}`;
+  }
+}
+
+$("ia").addEventListener("change", () => {
+  localStorage.setItem("ia", $("ia").value);
+  majModuleIa();
+  if (!$("ia").value || iaActive()) tracer();
+});
+$("economie").addEventListener("change", () => {
+  localStorage.setItem("economie", $("economie").checked ? "1" : "");
+  chargerEtatIa();
+  if (iaActive()) tracer();
+});
+$("ia-installer").addEventListener("click", async () => {
+  const m = $("ia").value;
+  $("ia-installer").disabled = true;
+  $("ia-installer").textContent = "Téléchargement en cours…";
+  try {
+    await invoke("installer_ia", { modele: m });
+    notifier(`✓ ${NOMS_IA[m]} installé`, "L’IA sera utilisée pour les prochaines images.");
+    await chargerEtatIa();
+    tracer();
+  } catch (e) {
+    notifier("Installation impossible", String(e), true);
+    majModuleIa();
+  } finally {
+    $("ia-installer").disabled = false;
+  }
+});
+$("ia-retirer").addEventListener("click", async () => {
+  const m = $("ia").value;
+  try {
+    await invoke("desinstaller_ia", { modele: m });
+    notifier(`${NOMS_IA[m]} retiré`, "La place sur le disque est libérée.");
+  } catch (e) {
+    notifier("Impossible de retirer le modèle", String(e), true);
+  }
+  await chargerEtatIa();
+});
+
+$("ia").value = localStorage.getItem("ia") || "";
+$("economie").checked = !!localStorage.getItem("economie");
+if ($("ia").value) $("bloc-ia").open = true;
+chargerEtatIa();
 
 function montrerMessage(texte, erreur = false) {
   $("message").textContent = texte;
@@ -150,13 +205,11 @@ $("choisir").addEventListener("change", (e) => ouvrir(e.target.files[0]));
 // Enregistrer : fenêtre « Enregistrer sous » de Windows, puis notification.
 $("exporter").addEventListener("click", async () => {
   if (!resultat) return;
-  const cm = largeurCm();
-  if (!(cm >= 1 && cm <= 200)) return notifier("Largeur du tirage incorrecte", "Indique une largeur entre 1 et 200 cm.", true);
   const format = $("format").value;
   $("exporter").disabled = true;
   $("exporter").textContent = "Enregistrement…";
   try {
-    const chemin = await invoke("exporter", { svg: resultat.svg, nom: `${nomCourant}-vectorise`, format, largeurCm: cm });
+    const chemin = await invoke("exporter", { svg: resultat.svg, nom: `${nomCourant}-vectorise`, format });
     if (chemin) notifier(`✓ ${FORMATS[format]} enregistré sur ton ordinateur`, chemin);
   } catch (e) {
     notifier("L'enregistrement a échoué", String(e), true);

@@ -6,13 +6,13 @@ Petite application Windows gratuite qui transforme une image (logo, dessin, imag
 - Installateur d'environ 2 Mo, sans droits d'administrateur.
 - Windows 10 et 11, 64 bits.
 
-> Version actuelle : **0.3 (version d'essai)**. Tracé, choix du lissage et exports SVG, PNG 300 ppp et PDF à la taille du tirage fonctionnent. Le retrait du fond, l'aperçu sur t-shirt et la palette modifiable arrivent dans les étapes suivantes.
+> Version actuelle : **0.4 (version d'essai)**. Tracé, choix du lissage, agrandissement par IA (module optionnel) et exports SVG, PNG et PDF à la taille de l'image d'origine fonctionnent. Le retrait du fond, l'aperçu sur t-shirt et la palette modifiable arrivent dans les étapes suivantes.
 
 ---
 
 ## Installer
 
-1. Double-cliquer sur `Vectorisateur_0.3.0_x64-setup.exe` (dossier `livraison`).
+1. Double-cliquer sur `Vectorisateur_0.4.0_x64-setup.exe` (dossier `livraison`).
 2. Windows affichera sans doute **« Windows a protégé votre ordinateur »** : l'application n'a pas de signature payante. Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 
@@ -20,7 +20,7 @@ La toute première ouverture peut prendre une trentaine de secondes : l'antiviru
 
 Si WebView2 (l'affichage de Windows) manque, l'installateur le télécharge : il faut alors internet une fois. Il est déjà présent sur Windows 10 et 11 à jour.
 
-Pour désinstaller : Paramètres de Windows → Applications → Vectorisateur → Désinstaller.
+Pour désinstaller : Paramètres de Windows → Applications → Vectorisateur → Désinstaller. L'installateur et le désinstallateur portent l'icône de l'application.
 
 ## Utiliser
 
@@ -31,13 +31,36 @@ Pour désinstaller : Paramètres de Windows → Applications → Vectorisateur �
    - **Couleurs** : le nombre de couleurs du résultat (utile en sérigraphie ou en flocage, où chaque couleur coûte un passage).
    - **Formes** et **temps du tracé**.
 4. **Lissage** : *Faible*, *Moyen* (par défaut) ou *Fort*. Plus fort = contours plus doux et moins de petites taches, au prix de quelques petits détails. Le résultat se met à jour tout seul.
-5. **Enregistrer** :
-   - **Format** : *SVG* (vectoriel, pour les logiciels de dessin), *PNG* (image 300 points par pouce, prête pour l'impression DTF) ou *PDF* (vectoriel).
-   - **Largeur du tirage** en centimètres, avec les raccourcis *Poitrine 10*, *Devant 28* et *Dos 32*. La hauteur suit les proportions ; pour le PNG, la taille en pixels est affichée (28 cm = 3 307 pixels).
+5. **Agrandissement IA** (section repliable, en option) : voir plus bas.
+6. **Enregistrer** :
+   - **Format** : *SVG* (vectoriel, pour les logiciels de dessin), *PNG* (image) ou *PDF* (vectoriel).
+   - Le fichier garde **la taille de l'image d'origine** (par exemple 735 × 1 002 pixels). Le SVG et le PDF étant vectoriels, ils peuvent ensuite être agrandis sans perte dans le logiciel d'impression.
    - **« Enregistrer en … »** ouvre la fenêtre « Enregistrer sous » de Windows. Une notification confirme l'enregistrement et indique où se trouve le fichier.
-6. **« ↺ Nouvelle image »** (en haut à droite) vide la fenêtre pour repartir de zéro.
+7. **« ↺ Nouvelle image »** (en haut à droite) vide la fenêtre pour repartir de zéro.
 
-Le SVG et le PDF s'ouvrent dans Chrome, Edge, Firefox, Inkscape, Illustrator, Affinity, etc., à la taille du tirage. Le PNG contient sa résolution (300 ppp) : les logiciels d'impression le placent directement à la bonne taille.
+Le SVG et le PDF s'ouvrent dans Chrome, Edge, Firefox, Inkscape, Illustrator, Affinity, etc. Le PDF est mis en page à 96 points par pouce (une image de 736 pixels donne une page de 19,5 cm, comme l'outil de Printoclock).
+
+## Agrandissement par IA (module optionnel)
+
+Pour les petites images, une IA peut agrandir l'image ×2 avant le tracé en reconstruisant des contours nets. Deux modèles entraînés sur des dessins d'anime sont proposés :
+
+- **Real-CUGAN** (bilibili) : fidèle au dessin, retouche le moins possible.
+- **Real-ESRGAN** (xinntao) : résultat plus lisse.
+
+Le modèle choisi se télécharge **une seule fois**, à la demande (environ 44 Mo téléchargés depuis la page officielle du modèle, environ 15 Mo gardés sur le disque). L'empreinte du fichier téléchargé est vérifiée. **Les images ne quittent jamais l'ordinateur.** Un lien permet de retirer le modèle pour libérer la place.
+
+**Adapté aux PC modestes.** L'application détecte la carte graphique et la mémoire, et choisit ses réglages :
+
+| Profil | PC concerné | Réglages |
+| --- | --- | --- |
+| Puissant | carte graphique avec au moins ~4 Go | tuiles automatiques, modèle Real-ESRGAN complet, images jusqu'à 1 600 px |
+| Moyen | petite carte graphique, ou puce intégrée avec au moins 8 Go de mémoire | tuiles de 200 px, modèle Real-ESRGAN léger, images jusqu'à 1 200 px |
+| Modeste | le reste | tuiles de 64 px, modèle léger, un seul fil de calcul, images jusqu'à 900 px ; Real-CUGAN tourne sur le processeur s'il n'y a aucune carte graphique |
+
+- La case **« Mode économe (PC modeste) »** force le profil modeste.
+- Si la carte graphique refuse (pilote trop ancien, mémoire insuffisante), l'application réessaie avec des tuiles plus petites, puis sur le processeur (Real-CUGAN). Si rien ne marche, le tracé se fait sans IA et un message le dit.
+- Une image déjà plus grande que la limite du profil n'est pas confiée à l'IA : elle n'en a pas besoin.
+- Les deux programmes fonctionnent avec Vulkan, présent sur les cartes NVIDIA, AMD et Intel récentes avec des pilotes à jour.
 
 ## Comment ça marche
 
@@ -49,16 +72,17 @@ Le SVG et le PDF s'ouvrent dans Chrome, Edge, Firefox, Inkscape, Illustrator, Af
 
 Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 formes, 1,7 s (la référence Printoclock donne 3 couleurs et 76 formes).
 
-## Limites connues (version 0.2)
+## Limites connues (version 0.4)
 
 | Point | Objectif du cahier | Mesuré aujourd'hui |
 | --- | --- | --- |
-| Poids de l'installateur | < 15 Mo | **2,1 Mo** ✔ |
+| Poids de l'installateur | < 15 Mo | **2,2 Mo** ✔ (module d'IA à part, à la demande) |
 | Ouverture | < 2 s | 0,1 s ✔, mais ~27 s la toute première fois (antivirus) |
 | Logo ~1 000 × 1 000 | aperçu < 1 s | **1,8 s** ✘ (à accélérer) |
 | Illustration 735 × 1 002 (lissage moyen) | — | 4,2 s, 7 500 formes, SVG de 3,2 Mo |
-| Taille des exports | à 1 mm près | **exacte** (28,00 cm mesurés sur SVG, PNG et PDF) ✔ |
+| Taille des exports | taille d'origine | **exacte** (735 × 1 002 px vérifiés sur PNG et SVG) ✔ |
 
+- **L'agrandissement par IA n'a pas encore été essayé de bout en bout** : son exécution n'a pas pu être testée pendant la construction. Le temps de calcul et le gain réel sur le tracé restent à mesurer.
 - Le choix automatique *aplats / illustration* n'a été réglé que sur deux images. Il sera vérifié sur la série d'essais de 20 images.
 - Le fond de l'image est gardé (il n'est pas encore rendu transparent) : l'option « retirer le fond » vient à l'étape 2.
 - Pas encore de palette modifiable, d'aperçu sur t-shirt, d'alerte « détails trop fins », ni de version anglaise.
@@ -105,7 +129,8 @@ cargo run --release --example banc -- ../essais/sorties ../essais/etalons/file-2
 | `ui/` | La fenêtre : `index.html`, `style.css`, `main.js` (sans framework) |
 | `src-tauri/src/moteur.rs` | Préparation de l'image, choix de la méthode, appel de VTracer |
 | `src-tauri/src/couleurs.rs` | Réduction des couleurs en Lab, retrait des couleurs de bord |
-| `src-tauri/src/export.rs` | Exports SVG, PNG 300 ppp et PDF à la taille du tirage |
+| `src-tauri/src/export.rs` | Exports SVG, PNG et PDF à la taille d'origine |
+| `src-tauri/src/ia.rs` | Module d'IA : téléchargement vérifié, détection du PC, profils, agrandissement |
 | `src-tauri/src/lib.rs` | Commandes appelées par la fenêtre (tracer, enregistrer) |
 | `src-tauri/examples/banc.rs` | Banc d'essai en ligne de commande |
 | `src-tauri/examples/export.rs` | Essai des trois exports sur un SVG |
@@ -119,4 +144,4 @@ cargo run --release --example banc -- ../essais/sorties ../essais/etalons/file-2
 
 ### Briques principales
 
-Tauri 2 (fenêtre et installateur), VTracer 0.6.5 (tracé), image (lecture des images), tauri-plugin-dialog (fenêtre « Enregistrer sous »), resvg (export PNG), svg2pdf (export PDF). Toutes sous licence MIT ou Apache 2.0 : voir `LICENCES.md`.
+Tauri 2 (fenêtre et installateur), VTracer 0.6.5 (tracé), image (lecture des images), tauri-plugin-dialog (fenêtre « Enregistrer sous »), resvg (export PNG), svg2pdf (export PDF), sha2 et windows (module d'IA). Toutes sous licence MIT ou Apache 2.0 : voir `LICENCES.md`.
