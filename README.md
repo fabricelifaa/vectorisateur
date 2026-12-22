@@ -117,6 +117,14 @@ vectorisateur-cli --aide                            # toutes les options
 - détection de la puce : sur une puce Apple, la moitié de la mémoire est comptée comme mémoire graphique (elle est partagée) ;
 - ligne de commande incluse dans l'application.
 
+**Pour la construire sans Mac, avec Codemagic** (service en ligne qui prête un Mac ; 250 minutes gratuites par mois pour un compte personnel). Les réglages sont dans `codemagic.yaml` :
+
+1. Créer un compte personnel sur [codemagic.io](https://codemagic.io) et connecter GitHub, en donnant accès à ce seul dépôt.
+2. Ajouter l'application, puis lancer **« Start new build »** avec la branche `master` et le workflow « Vectorisateur pour Mac (puce Apple) ».
+3. À la fin, télécharger les fichiers produits : le `.dmg` peut se trouver dans une archive `.zip`. Ils sont gardés 30 jours.
+
+La construction se lance seulement à la main. Elle vérifie aussi que la ligne de commande trace une image sur Mac. Le `.dmg` obtenu est pour les Mac à puce Apple (M1 et suivants), pas pour les Mac Intel. Le code passe par les serveurs de Codemagic ; les images d'essai, hors suivi git, n'y vont pas.
+
 **Pour la construire, sur un Mac** (macOS 10.15 ou plus récent) :
 
 ```sh
@@ -225,6 +233,7 @@ cargo run --release --example banc -- ../essais/sorties ../essais/etalons/file-2
 | `src-tauri/examples/banc.rs` | Banc d'essai en ligne de commande |
 | `src-tauri/examples/export.rs` | Essai des trois exports sur un SVG |
 | `src-tauri/tauri.conf.json` | Fenêtre, installateur, icône |
+| `codemagic.yaml` | Construction de la version Mac sur Codemagic (lancée à la main) |
 | `icone/` | Propositions d'icône (A retenue) |
 | `essais/` | Images d'essai et étalons : **hors suivi git** (images personnelles) |
 | `livraison/` | Installateur à envoyer : hors suivi git |

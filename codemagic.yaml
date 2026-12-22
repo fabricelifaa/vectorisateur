@@ -1,0 +1,75 @@
+# Construction de la version Mac sur Codemagic (https://codemagic.io).
+# Lancement à la main seulement : « Start new build ». Aucun envoi automatique.
+workflows:
+  mac:
+    name: Vectorisateur pour Mac (puce Apple)
+    # Machine comprise dans les minutes gratuites d'un compte personnel.
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        # Fabrique le .dmg sans piloter le Finder (pas d'écran sur ces machines).
+        CI: "true"
+        # Même version que « minimumSystemVersion » dans tauri.macos.conf.json.
+        MACOSX_DEPLOYMENT_TARGET: "10.15"
+        # Même version de Rust que sur l'ordinateur de développement.
+        VERSION_RUST: "1.100.1"
+    scripts:
+      - name: Installer Rust
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+          sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain "$VERSION_RUST"
+          . "$HOME/.cargo/env"
+          rustc --version
+          node --version
+
+      - name: Installer l'outil Tauri
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          npm ci
+
+      - name: Construire l'application et le .dmg
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          . "$HOME/.cargo/env"
+          npx tauri build
+
+      - name: Vérifier le résultat
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          PAQUET=src-tauri/target/release/bundle
+          APP="$PAQUET/macos/Vectorisateur.app"
+          CLI="$APP/Contents/Resources/vectorisateur-cli"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          file "$CLI"
+          test -s "$CLI"
+          # La ligne de commande de l'application trace l'icône dans les trois formats.
+          "$CLI" src-tauri/icons/icon.png -f svg,png,pdf -o essai-mac
+          for f in svg png pdf; do test -s "essai-mac/icon-vectorise.$f"; done
+          hdiutil verify "$PAQUET"/dmg/*.dmg
+          ls -lh "$PAQUET"/dmg essai-mac
+
+      # Pour information : un échec ici n'arrête pas la construction.
+      - name: Ouvrir la fenêtre 15 secondes
+        ignore_failure: true
+        script: |
+          #!/bin/bash
+          src-tauri/target/release/bundle/macos/Vectorisateur.app/Contents/MacOS/vectorisateur &
+          PID=$!
+          sleep 15
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "La fenêtre est restée ouverte 15 secondes."
+            kill "$PID"
+          else
+            echo "L'application s'est fermée toute seule."
+            exit 1
+          fi
+    artifacts:
+      - src-tauri/target/release/bundle/dmg/*.dmg
+      - essai-mac/*
