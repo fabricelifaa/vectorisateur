@@ -2,7 +2,9 @@
 
 pub mod couleurs;
 pub mod export;
+pub mod fond;
 pub mod ia;
+mod lignes;
 pub mod moteur;
 pub mod traits;
 
@@ -126,7 +128,7 @@ fn empreinte(octets: &[u8]) -> u64 {
 
 /// Appelée par la fenêtre. L'image arrive en octets bruts ; les réglages dans
 /// les en-têtes « niveau » (lissage 1, 2 ou 3), « ia » (aucune, esrgan, cugan)
-/// « economie » (auto ou modeste) et « retirees » (couleurs « #rrggbb » retirées, séparées par des virgules). Le tracé tourne à part pour ne pas figer la fenêtre.
+/// « economie » (auto ou modeste), « fond » (retirer, trous ou garder) et « retirees » (couleurs « #rrggbb » retirées, séparées par des virgules). Le tracé tourne à part pour ne pas figer la fenêtre.
 #[tauri::command]
 async fn vectoriser(
     app: tauri::AppHandle,
@@ -150,6 +152,9 @@ async fn vectoriser(
                 .collect()
         })
         .unwrap_or_default();
+    if let Some(f) = entete(&requete, "fond") {
+        reglages.fond = f;
+    }
     let dossier = dossier_ia(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         vectoriser_image(&octets, &reglages, modele, economie, &dossier)
@@ -204,7 +209,7 @@ async fn desinstaller_ia(app: tauri::AppHandle, modele: String) -> Result<(), St
 }
 
 /// Ouvre la fenêtre « Enregistrer sous » de Windows et écrit le dessin au format
-/// demandé (« svg », « png » ou « pdf ») à la taille de l'image d'origine.
+/// demandé (« svg », « png » ou « pdf »). `echelle` agrandit le PNG (1, 2 ou 4).
 /// Renvoie le chemin du fichier écrit, ou rien si on a annulé.
 #[tauri::command]
 async fn exporter(
@@ -212,6 +217,7 @@ async fn exporter(
     svg: String,
     nom: String,
     format: String,
+    echelle: u32,
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let (libelle, ext) = match format.as_str() {
@@ -230,7 +236,7 @@ async fn exporter(
         let Some(chemin) = choix else { return Ok(None) };
         let chemin = chemin.into_path().map_err(|e| e.to_string())?;
         let octets = match ext {
-            "png" => export::png(&svg)?,
+            "png" => export::png(&svg, echelle.clamp(1, 4))?,
             "pdf" => export::pdf(&svg)?,
             _ => export::svg(&svg)?,
         };

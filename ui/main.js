@@ -1,8 +1,10 @@
 // Fenêtre du Vectorisateur : déposer une image, la tracer, régler le lissage,
-// enregistrer en SVG, PNG ou PDF à la taille d'origine de l'image, recommencer.
+// retirer le fond, enregistrer en SVG, PNG (agrandi ou non) ou PDF, recommencer.
 const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
 const vues = $("vues");
+const FONDS = { retire: "retiré", transparent: "déjà transparent", complexe: "gardé (décor)", garde: "gardé" };
+const COTE_MAX_PNG = 8000; // même limite que dans export.rs
 const FORMATS = { svg: "SVG", png: "PNG", pdf: "PDF" };
 
 let fichierCourant = null;
@@ -52,6 +54,7 @@ async function tracer() {
         ia: ia || "aucune",
         economie: $("economie").checked ? "modeste" : "auto",
         retirees: [...retirees].join(","),
+        fond: $("fond").value,
       },
     });
     if (numero !== numeroTrace) return; // dépassé entre-temps
@@ -63,11 +66,15 @@ async function tracer() {
       ? (r.couleurs.length < r.palette.length ? `${r.couleurs.length} sur ${r.palette.length}` : String(r.couleurs.length))
       : "nuances libres";
     montrerPastilles(r.palette);
+    $("info-fond").textContent = FONDS[r.fond] || "—";
     $("info-formes").textContent = r.formes.toLocaleString("fr-FR");
     $("info-temps").textContent = `${(r.millisecondes / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} s`;
     $("info-ia").textContent = r.ia || "—";
     $("exporter").disabled = false;
-    montrerMessage(r.ia && r.ia.includes("non utilisé") ? r.ia : "");
+    const notes = [];
+    if (r.ia && r.ia.includes("non utilisé")) notes.push(r.ia);
+    if (r.fond === "complexe") notes.push("Fond gardé : c’est un décor ou une photo, l’application ne sait pas encore l’enlever.");
+    montrerMessage(notes.join(" · "));
     majDimensions();
   } catch (e) {
     if (numero === numeroTrace) montrerMessage(String(e), true);
@@ -88,7 +95,7 @@ function vider() {
   $("cadre-resultat").classList.remove("attente");
   retirees = new Set();
   montrerPastilles([]);
-  for (const id of ["info-taille", "info-mode", "info-couleurs", "info-formes", "info-temps", "info-ia"]) $(id).textContent = "—";
+  for (const id of ["info-taille", "info-mode", "info-couleurs", "info-fond", "info-formes", "info-temps", "info-ia"]) $(id).textContent = "—";
   $("exporter").disabled = true;
   $("choisir").value = ""; // permet de rechoisir le même fichier
   montrerMessage("");
@@ -110,6 +117,12 @@ document.querySelectorAll("input[name=niveau]").forEach((r) =>
     tracer();
   }),
 );
+
+// Fond : les couleurs du dessin changent un peu avec ou sans fond.
+$("fond").addEventListener("change", () => {
+  retirees = new Set();
+  tracer();
+});
 
 // --- Couleurs ----------------------------------------------------------------
 function montrerPastilles(palette) {
@@ -142,14 +155,19 @@ $("couleurs-toutes").addEventListener("click", () => {
   tracer();
 });
 
-// Format : le fichier garde la taille de l'image d'origine.
+// Format : le SVG et le PDF gardent la taille de l'image d'origine, le PNG peut être agrandi.
 function majDimensions() {
+  const png = $("format").value === "png";
+  $("champ-echelle").hidden = !png;
   $("exporter").textContent = `Enregistrer en ${FORMATS[$("format").value]}`;
-  $("dimensions").textContent = resultat
-    ? `Taille d'origine : ${resultat.largeur.toLocaleString("fr-FR")} × ${resultat.hauteur.toLocaleString("fr-FR")} px`
-    : "—";
+  if (!resultat) return void ($("dimensions").textContent = "—");
+  const { largeur: l, hauteur: h } = resultat;
+  const e = png ? Math.min(+$("echelle").value, Math.max(1, COTE_MAX_PNG / Math.max(l, h))) : 1;
+  const px = (v) => Math.round(v * e).toLocaleString("fr-FR");
+  $("dimensions").textContent = `${e > 1 ? "Taille du PNG" : "Taille d'origine"} : ${px(l)} × ${px(h)} px`;
 }
 $("format").addEventListener("change", majDimensions);
+$("echelle").addEventListener("change", majDimensions);
 
 // --- Agrandissement IA -------------------------------------------------------
 const NOMS_IA = { esrgan: "Real-ESRGAN", cugan: "Real-CUGAN" };
@@ -259,7 +277,7 @@ $("exporter").addEventListener("click", async () => {
   $("exporter").disabled = true;
   $("exporter").textContent = "Enregistrement…";
   try {
-    const chemin = await invoke("exporter", { svg: resultat.svg, nom: `${nomCourant}-vectorise`, format });
+    const chemin = await invoke("exporter", { svg: resultat.svg, nom: `${nomCourant}-vectorise`, format, echelle: +$("echelle").value });
     if (chemin) notifier(`✓ ${FORMATS[format]} enregistré sur ton ordinateur`, chemin);
   } catch (e) {
     notifier("L'enregistrement a échoué", String(e), true);

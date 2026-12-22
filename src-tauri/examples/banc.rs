@@ -9,6 +9,7 @@
 
 use image::{imageops, Rgba, RgbaImage};
 use std::{env, fs, path::Path};
+use vectorisateur_lib::couleurs::ecart_images;
 use vectorisateur_lib::moteur::{decoder, tracer, tracer_image, Reglages};
 
 const ZOOM: u32 = 8;
@@ -16,14 +17,16 @@ const VUE: u32 = 420;
 
 /// Rend le SVG à l'échelle « echelle » (par rapport à l'image d'origine), en ne
 /// gardant que la zone (x, y, l, h) donnée en pixels d'origine.
-fn rendu_svg(svg: &str, echelle: f32, x: u32, y: u32, l: u32, h: u32) -> RgbaImage {
+fn rendu_svg(svg: &str, echelle: f32, [x, y, l, h]: [u32; 4], fond: [u8; 3]) -> RgbaImage {
     let arbre = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).unwrap();
     let (lp, hp) = (
         (l as f32 * echelle).round() as u32,
         (h as f32 * echelle).round() as u32,
     );
     let mut pix = resvg::tiny_skia::Pixmap::new(lp, hp).unwrap();
-    pix.fill(resvg::tiny_skia::Color::WHITE);
+    pix.fill(resvg::tiny_skia::Color::from_rgba8(
+        fond[0], fond[1], fond[2], 255,
+    ));
     let t =
         resvg::tiny_skia::Transform::from_translate(-(x as f32) * echelle, -(y as f32) * echelle)
             .pre_scale(echelle, echelle);
@@ -97,18 +100,38 @@ fn main() {
         .unwrap()
         .to_string_lossy()
         .to_string();
-    for spec in &a[3..] {
-        let (nom, r, source) = lire_variante(spec);
-        let res = match source {
-            Some(s) => tracer_image(
-                decoder(&fs::read(&s).unwrap()).unwrap(),
-                (l, h),
-                &r,
-                std::time::Instant::now(),
-            )
-            .unwrap(),
-            None => tracer(&octets, &r).unwrap(),
+    // Variantes tracées en même temps (les temps affichés sont donc un peu longs).
+    let faits: Vec<_> = std::thread::scope(|s| {
+        let fils: Vec<_> = a[3..]
+            .iter()
+            .map(|spec| {
+                let octets = &octets;
+                s.spawn(move || {
+                    let (nom, r, source) = lire_variante(spec);
+                    let res = match source {
+                        Some(s) => tracer_image(
+                            decoder(&fs::read(&s).unwrap()).unwrap(),
+                            (l, h),
+                            &r,
+                            std::time::Instant::now(),
+                        )
+                        .unwrap(),
+                        None => tracer(octets, &r).unwrap(),
+                    };
+                    (nom, res)
+                })
+            })
+            .collect();
+        fils.into_iter().map(|f| f.join().unwrap()).collect()
+    });
+    for (nom, res) in faits {
+        // Sans fond : vert sombre derrière, pour voir la transparence et les liserés.
+        let derriere = if res.fond == "retire" {
+            [20, 90, 60]
+        } else {
+            [255; 3]
         };
+        let (ecart, nets) = ecart_images(&orig, &rendu_svg(&res.svg, 1.0, [0, 0, l, h], derriere));
         fs::write(
             Path::new(sortie).join(format!("{stem}-{nom}.svg")),
             &res.svg,
@@ -116,16 +139,18 @@ fn main() {
         .unwrap();
         let ko = res.svg.len() / 1024;
         println!(
-            "{stem} {nom:>12} [{}] : {:>6} formes  {:>6} ms  {:>6} Ko  {} couleurs {:?}",
+            "{stem} {nom:>12} [{}] : {:>6} formes  {:>6} ms  {:>6} Ko  {} couleurs {:?}  fond {}  écart {ecart:.2}  points faux {:.1} %",
             res.mode,
             res.formes,
             res.millisecondes,
             ko,
             res.couleurs.len(),
-            res.couleurs.iter().take(6).collect::<Vec<_>>()
+            res.couleurs.iter().take(6).collect::<Vec<_>>(),
+            res.fond,
+            nets * 100.0
         );
-        let vue = rendu_svg(&res.svg, echelle_vue, 0, 0, l, h);
-        let zoom = rendu_svg(&res.svg, ZOOM as f32, zx, zy, zl, zh);
+        let vue = rendu_svg(&res.svg, echelle_vue, [0, 0, l, h], derriere);
+        let zoom = rendu_svg(&res.svg, ZOOM as f32, [zx, zy, zl, zh], derriere);
         colonnes.push((nom, vue, zoom));
     }
 

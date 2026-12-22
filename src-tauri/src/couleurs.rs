@@ -12,19 +12,86 @@ use image::RgbaImage;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug)]
-struct Lab {
-    l: f32,
-    a: f32,
-    b: f32,
+pub(crate) struct Lab {
+    pub l: f32,
+    pub a: f32,
+    pub b: f32,
 }
 
+/// Valeur linéaire d'un canal, calculée une fois pour les 256 valeurs possibles.
 fn lineaire(c: u8) -> f32 {
-    let c = c as f32 / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+    static TABLE: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        std::array::from_fn(|c| {
+            let c = c as f32 / 255.0;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        })
+    })[c as usize]
+}
+
+pub(crate) fn lab_de(c: [u8; 3]) -> Lab {
+    vers_lab(c[0], c[1], c[2])
+}
+
+/// Écart perçu (ΔE) entre deux couleurs.
+pub(crate) fn distance(p: &Lab, q: &Lab) -> f32 {
+    d2(p, q).sqrt()
+}
+
+/// Écart perçu moyen entre deux images opaques de même taille, et part des
+/// points nettement différents (ΔE > 10). Sert au banc d'essai.
+pub fn ecart_images(a: &RgbaImage, b: &RgbaImage) -> (f32, f32) {
+    let (mut somme, mut nets, mut n) = (0.0f64, 0u32, 0u32);
+    for (p, q) in a.pixels().zip(b.pixels()) {
+        let d = distance(&vers_lab(p[0], p[1], p[2]), &vers_lab(q[0], q[1], q[2]));
+        somme += d as f64;
+        nets += (d > 10.0) as u32;
+        n += 1;
     }
+    let n = n.max(1);
+    ((somme / n as f64) as f32, nets as f32 / n as f32)
+}
+
+/// Remplace la valeur de chaque couleur par la moyenne réelle des points qui la
+/// prendront. (La recherche favorise les petites zones, ce qui décale un peu les
+/// grandes : un fond blanc sortait légèrement bleu.)
+pub fn recaler(img: &RgbaImage, teintes: &mut [Teinte]) {
+    let centres: Vec<Lab> = teintes.iter().map(|t| t.lab).collect();
+    let mut acc = vec![[0.0f64; 4]; teintes.len()];
+    for p in img.pixels().step_by(5).filter(|p| p[3] >= 128) {
+        let a = &mut acc[plus_proche(&centres, &vers_lab(p[0], p[1], p[2]))];
+        for c in 0..3 {
+            a[c] += p[c] as f64;
+        }
+        a[3] += 1.0;
+    }
+    let total = acc.iter().map(|a| a[3]).sum::<f64>().max(1.0);
+    for (t, a) in teintes.iter_mut().zip(acc) {
+        if a[3] > 0.0 {
+            t.rvb = [0, 1, 2].map(|c| (a[c] / a[3]) as f32);
+        }
+        t.poids = (a[3] / total) as f32;
+    }
+    teintes.sort_by(|a, b| b.poids.total_cmp(&a.poids));
+}
+
+/// Recalcule la part de chaque couleur dans le dessin (points transparents
+/// exclus), après le retrait du fond.
+pub fn recompter(img: &RgbaImage, teintes: &mut [Teinte]) {
+    let centres: Vec<Lab> = teintes.iter().map(|t| t.lab).collect();
+    let mut comptes = vec![0u32; teintes.len()];
+    for p in img.pixels().step_by(7).filter(|p| p[3] >= 128) {
+        comptes[plus_proche(&centres, &vers_lab(p[0], p[1], p[2]))] += 1;
+    }
+    let total = comptes.iter().sum::<u32>().max(1) as f32;
+    for (t, n) in teintes.iter_mut().zip(comptes) {
+        t.poids = n as f32 / total;
+    }
+    teintes.sort_by(|a, b| b.poids.total_cmp(&a.poids));
 }
 
 fn vers_lab(r: u8, g: u8, b: u8) -> Lab {
@@ -184,9 +251,14 @@ pub fn palette(img: &RgbaImage, r: &Reduction, voisin: u32) -> Vec<Teinte> {
     let mut teintes: Vec<Teinte> = Vec::new();
     for _ in 0..12 {
         let mut acc = vec![(0.0f32, 0.0f32, 0.0f32, [0.0f32; 3], 0.0f32); centres.len()];
-        for p in &points {
-            let i = plus_proche(&centres, &p.0);
-            let a = &mut acc[i];
+        let mut choix = vec![0u32; points.len()];
+        crate::lignes::remplir(&mut choix, 1024, |n, bloc| {
+            for (c, p) in bloc.iter_mut().zip(&points[n * 1024..]) {
+                *c = plus_proche(&centres, &p.0) as u32;
+            }
+        });
+        for (p, &i) in points.iter().zip(&choix) {
+            let a = &mut acc[i as usize];
             a.0 += p.0.l * p.2;
             a.1 += p.0.a * p.2;
             a.2 += p.0.b * p.2;
@@ -317,19 +389,23 @@ pub fn appliquer(img: &mut RgbaImage, teintes: &[Teinte]) {
     }
     let centres: Vec<Lab> = teintes.iter().map(|t| t.lab).collect();
     let rvb: Vec<[u8; 3]> = teintes.iter().map(|t| t.rvb()).collect();
-    let mut memoire: HashMap<[u8; 3], usize> = HashMap::new();
-    for p in img.pixels_mut() {
-        if p[3] < 128 {
-            *p = image::Rgba([0, 0, 0, 0]);
-            continue;
+    let largeur = img.width() as usize * 4;
+    crate::lignes::remplir(img, largeur, |_, ligne| {
+        // Un point a souvent la couleur du précédent : on évite de la rechercher.
+        let mut avant = ([0u8; 3], usize::MAX);
+        for p in ligne.chunks_exact_mut(4) {
+            if p[3] < 128 {
+                p.fill(0);
+                continue;
+            }
+            let c = [p[0], p[1], p[2]];
+            if avant.1 == usize::MAX || avant.0 != c {
+                avant = (c, plus_proche(&centres, &lab_de(c)));
+            }
+            p[..3].copy_from_slice(&rvb[avant.1]);
+            p[3] = 255;
         }
-        let cle = [p[0], p[1], p[2]];
-        let i = *memoire
-            .entry(cle)
-            .or_insert_with(|| plus_proche(&centres, &vers_lab(cle[0], cle[1], cle[2])));
-        let c = rvb[i];
-        *p = image::Rgba([c[0], c[1], c[2], 255]);
-    }
+    });
 }
 
 /// Part des points des zones unies qui sont bien représentés par la palette
@@ -439,7 +515,7 @@ fn lisser(img: &mut RgbaImage, rayon: u32, passes: u32, garder_vide: bool) {
     for _ in 0..passes {
         let mut sortie = etiq.clone();
         // Histogramme glissant : colonnes de la fenêtre ajoutées / retirées.
-        for y in 0..h {
+        crate::lignes::remplir(&mut sortie, l, |y, ligne| {
             let (y0, y1) = (y.saturating_sub(r), (y + r).min(h - 1));
             let mut hist = vec![0u32; k];
             let colonne = |hist: &mut Vec<u32>, x: usize, signe: bool| {
@@ -469,6 +545,11 @@ fn lisser(img: &mut RgbaImage, rayon: u32, passes: u32, garder_vide: bool) {
                 if vide(ici) {
                     continue;
                 }
+                // Déjà majoritaire à elle seule : rien à chercher (cas le plus courant).
+                let colonnes = (x + r).min(l - 1) + 1 - x.saturating_sub(r);
+                if hist[ici] as usize * 2 >= colonnes * (y1 + 1 - y0) {
+                    continue;
+                }
                 // En cas d'égalité, le point garde sa couleur.
                 let mut meilleur = ici;
                 for (e, &n) in hist.iter().enumerate() {
@@ -476,9 +557,9 @@ fn lisser(img: &mut RgbaImage, rayon: u32, passes: u32, garder_vide: bool) {
                         meilleur = e;
                     }
                 }
-                sortie[y * l + x] = meilleur as u8;
+                ligne[x] = meilleur as u8;
             }
-        }
+        });
         etiq = sortie;
     }
     for (p, &e) in img.pixels_mut().zip(&etiq) {

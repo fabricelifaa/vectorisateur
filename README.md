@@ -14,7 +14,7 @@ Petite application gratuite pour **Windows et Mac** qui transforme une image (lo
 - **Téléchargement** : [page des versions](https://github.com/fabricelifaa/vectorisateur/releases), `.exe` pour Windows, `.dmg` pour Mac.
 - Avec une **ligne de commande** (`vectorisateur-cli`) pour traiter des images sans ouvrir la fenêtre.
 
-> Version actuelle : **0.6 (version d'essai)**. Tracé, choix du lissage, choix des couleurs (pastilles), ligne de commande, agrandissement par IA (module optionnel) et exports SVG, PNG et PDF à la taille de l'image d'origine fonctionnent. Le retrait du fond et l'aperçu sur t-shirt arrivent dans les étapes suivantes.
+> Version actuelle : **0.7 (version d'essai)**. Tracé, retrait automatique du fond, choix du lissage, choix des couleurs (pastilles), ligne de commande, agrandissement par IA (module optionnel) et exports SVG, PNG (jusqu'à 4 fois plus grand) et PDF fonctionnent. L'aperçu sur t-shirt arrive dans les étapes suivantes.
 
 ---
 
@@ -22,7 +22,7 @@ Petite application gratuite pour **Windows et Mac** qui transforme une image (lo
 
 Sur Mac, voir « Version Mac ». Sur Windows :
 
-1. Télécharger `Vectorisateur_0.6.0_x64-setup.exe` depuis la [page des versions](https://github.com/fabricelifaa/vectorisateur/releases), puis double-cliquer dessus.
+1. Télécharger `Vectorisateur_…_x64-setup.exe` (la version la plus récente) depuis la [page des versions](https://github.com/fabricelifaa/vectorisateur/releases), puis double-cliquer dessus.
 2. Windows affichera sans doute **« Windows a protégé votre ordinateur »**, avec la mention « Éditeur inconnu » : l'application est **sans certificat** (pas de signature numérique, car elle est payante). Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 
@@ -38,20 +38,27 @@ Pour désinstaller : Paramètres de Windows → Applications → Vectorisateur �
 2. L'original s'affiche à gauche, le résultat vectorisé à droite. Le damier montre les zones transparentes.
 3. À droite, on lit :
    - **Type détecté** : *Logo / aplats* (peu de couleurs franches) ou *Illustration* (beaucoup de nuances). L'application choisit seule la bonne méthode.
-   - **Couleurs** : le nombre de couleurs gardées sur le nombre trouvé (« 46 sur 48 »).
+   - **Couleurs** : le nombre de couleurs gardées sur le nombre trouvé (« 94 sur 96 »).
+   - **Fond** : retiré, déjà transparent, ou gardé.
    - **Formes** et **temps du tracé**.
-4. **Lissage** : *Faible*, *Moyen* (par défaut) ou *Fort*. Plus fort = contours plus doux et moins de petites taches, au prix de quelques petits détails. Le résultat se met à jour tout seul.
-5. **Couleurs** : une pastille par couleur du résultat (jusqu'à 48 pour une illustration). Au survol, la pastille donne sa teinte et la part de l'image qu'elle couvre.
+4. **Fond de l'image** :
+   - *Retiré* (par défaut) : le dessin vectorisé n'a pas de fond. Les zones de la même couleur enfermées dans le dessin (blanc des yeux, chemise) sont gardées.
+   - *Retiré, trous compris* : retire aussi ces zones enfermées (centre d'un O, par exemple).
+   - *Gardé* : laisse l'image telle quelle.
+   - Le fond doit être uni ou en dégradé régulier. Un décor ou une photo n'est pas retiré, et un message le dit.
+5. **Lissage** : *Faible*, *Moyen* (par défaut) ou *Fort*. Plus fort = contours plus doux et moins de petites taches, au prix de quelques petits détails. Le résultat se met à jour tout seul.
+6. **Couleurs** : une pastille par couleur du résultat (jusqu'à 96 pour une illustration). Au survol, la pastille donne sa teinte et la part de l'image qu'elle couvre.
    - **Un clic retire la couleur** : ses zones prennent la couleur restante la plus proche, et l'image est retracée. La pastille apparaît barrée.
    - **Un autre clic la remet.** « Remettre toutes les couleurs » annule tous les retraits.
-   - Changer de lissage ou d'IA remet toutes les couleurs (elles changent un peu d'un réglage à l'autre).
-   - Attention au **fond** : le retirer le remplace par la couleur restante la plus proche (souvent le noir), il ne devient pas transparent.
-6. **Agrandissement IA** (section repliable, en option) : voir plus bas.
-7. **Enregistrer** :
+   - Changer de lissage, de fond ou d'IA remet toutes les couleurs (elles changent un peu d'un réglage à l'autre).
+   - Pour enlever le **fond**, utiliser le réglage « Fond de l'image » : une pastille retirée est remplacée par une autre couleur, elle ne devient pas transparente.
+7. **Agrandissement IA** (section repliable, en option) : voir plus bas.
+8. **Enregistrer** :
    - **Format** : *SVG* (vectoriel, pour les logiciels de dessin), *PNG* (image) ou *PDF* (vectoriel).
-   - Le fichier garde **la taille de l'image d'origine** (par exemple 735 × 1 002 pixels). Le SVG et le PDF étant vectoriels, ils peuvent ensuite être agrandis sans perte dans le logiciel d'impression.
+   - **Taille du PNG** : 4 fois l'image d'origine (par défaut), 2 fois, ou taille d'origine. Il est redessiné depuis le tracé, donc net (8 000 pixels de côté au plus).
+   - Le SVG et le PDF gardent **la taille de l'image d'origine** ; vectoriels, ils s'agrandissent ensuite sans perte.
    - **« Enregistrer en … »** ouvre la fenêtre « Enregistrer sous » de Windows. Une notification confirme l'enregistrement et indique où se trouve le fichier.
-8. **« ↺ Nouvelle image »** (en haut à droite) vide la fenêtre pour repartir de zéro.
+9. **« ↺ Nouvelle image »** (en haut à droite) vide la fenêtre pour repartir de zéro.
 
 Le SVG et le PDF s'ouvrent dans Chrome, Edge, Firefox, Inkscape, Illustrator, Affinity, etc. Le PDF est mis en page à 96 points par pouce (une image de 736 pixels donne une page de 19,5 cm, comme l'outil de Printoclock).
 
@@ -88,6 +95,7 @@ vectorisateur-cli logo.png                          # logo-vectorise.svg, à cô
 vectorisateur-cli logo.png -f svg,png,pdf           # les trois formats d'un coup
 vectorisateur-cli *.jpg -o vectorises -l fort       # toutes les images JPG, lissage fort, dans « vectorises »
 vectorisateur-cli mes-images                         # toutes les images du dossier « mes-images »
+vectorisateur-cli logo.png --fond garder            # laisse le fond (il est retiré par défaut)
 vectorisateur-cli logo.png --couleurs               # liste les couleurs trouvées (rien n'est enregistré)
 vectorisateur-cli logo.png -r "#da2221"             # retire une couleur (ses zones prennent la plus proche)
 vectorisateur-cli anime.jpg --ia cugan              # agrandissement par IA avant le tracé
@@ -99,6 +107,8 @@ vectorisateur-cli --aide                            # toutes les options
 | --- | --- |
 | `-f`, `--format` | `svg`, `png` ou `pdf`, plusieurs séparés par des virgules (défaut : `svg`) |
 | `-o`, `--sortie` | dossier où enregistrer (défaut : à côté de l'image) |
+| `--fond` | `retirer` (défaut), `trous` (aussi les zones enfermées de la couleur du fond) ou `garder` |
+| `--taille` | PNG `1`, `2` ou `4` fois plus grand que l'image (défaut : `4`) |
 | `-l`, `--lissage` | `faible`, `moyen` ou `fort` (défaut : `moyen`) |
 | `-r`, `--retirer` | couleurs à retirer, comme `"#da2221,#f1f1f1"` (les valeurs données par `--couleurs`) |
 | `-c`, `--couleurs` | affiche les couleurs trouvées et leur part de l'image, sans rien enregistrer |
@@ -106,7 +116,7 @@ vectorisateur-cli --aide                            # toutes les options
 | `--econome` | réglages d'IA pour ordinateur modeste |
 | `--installer-ia` | télécharge le modèle d'IA indiqué, puis continue (ou s'arrête s'il n'y a pas d'image) |
 
-- Le fichier porte le nom de l'image suivi de `-vectorise` (`logo.png` → `logo-vectorise.svg`), à la taille de l'image d'origine. Un fichier du même nom est remplacé.
+- Le fichier porte le nom de l'image suivi de `-vectorise` (`logo.png` → `logo-vectorise.svg`). Un fichier du même nom est remplacé.
 - La commande affiche pour chaque image : taille, type détecté, couleurs, formes et temps, puis les fichiers écrits.
 - Code de sortie : 0 si tout s'est bien passé, 1 si une image au moins a échoué, 2 si la commande est mal écrite.
 - La ligne de commande partage le module d'IA de la fenêtre : un modèle installé d'un côté sert de l'autre.
@@ -116,7 +126,7 @@ vectorisateur-cli --aide                            # toutes les options
 
 **Disponible** pour les Mac à puce Apple (M1 et suivants). Elle ne fonctionne pas sur les Mac Intel.
 
-1. Télécharger `Vectorisateur_0.6.0_aarch64.dmg` depuis la [page des versions](https://github.com/fabricelifaa/vectorisateur/releases).
+1. Télécharger `Vectorisateur_…_aarch64.dmg` (la version la plus récente) depuis la [page des versions](https://github.com/fabricelifaa/vectorisateur/releases).
 2. L'ouvrir, puis glisser **Vectorisateur** dans le dossier **Applications**.
 3. À la première ouverture, macOS la bloque, car elle n'a pas de signature Apple payante : aller dans **Réglages Système → Confidentialité et sécurité**, puis cliquer sur **« Ouvrir quand même »** (une seule fois).
 
@@ -162,31 +172,31 @@ sudo ln -s /Applications/Vectorisateur.app/Contents/Resources/vectorisateur-cli 
    - *Logo / aplats* : l'application retrouve les vraies couleurs du dessin en les mesurant comme l'œil les perçoit (espace de couleurs Lab), en ignorant les mélanges des bords. Chaque point prend ensuite la couleur franche la plus proche : pas de liseré gris, bords placés au demi-pixel.
    - *Illustration* :
      - **Traits à part** : les traits sombres et fins (contour des yeux, mèches) sont repérés, effacés de l'image des couleurs, puis tracés à part et posés par-dessus. Ils restent nets au lieu de se fondre dans les taches de couleur.
-     - **Palette de 48 couleurs au plus**, où les petites zones distinctes (bouche, nez) comptent davantage, pour qu'elles obtiennent leur propre couleur.
-3. **Lissage des contours.** Une fois les couleurs fixées, chaque point prend la couleur la plus présente autour de lui : les petites bosses et les marches d'escalier le long des bords disparaissent (1, 2 ou 3 passes selon le niveau de lissage).
-4. **Tracé** avec VTracer, puis remise à la taille de l'image d'origine.
+     - **Palette de 96 couleurs au plus** (64 à 128 selon le lissage), où les petites zones distinctes (bouche, nez) comptent davantage, pour qu'elles obtiennent leur propre couleur.
+3. **Retrait du fond.** Sa couleur est lue sur les bords de l'image, puis il est effacé de proche en proche depuis ces bords. Le long du dessin, les points mélangés au fond sont retirés ou reprennent la vraie couleur du dessin : pas de liseré clair.
+4. **Lissage des contours.** Une fois les couleurs fixées, chaque point prend la couleur la plus présente autour de lui : les petites bosses et les marches d'escalier le long des bords disparaissent (1, 2 ou 3 passes selon le niveau de lissage).
+5. **Tracé** avec VTracer, puis remise à la taille de l'image d'origine.
 
 Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 formes, 1,7 s (la référence Printoclock donne 3 couleurs et 76 formes).
 
-## Limites connues (version 0.6)
+## Limites connues (version 0.7)
 
 | Point | Objectif | Mesuré aujourd'hui |
 | --- | --- | --- |
 | Poids de l'installateur | < 15 Mo | **2,5 Mo** ✔ (ligne de commande comprise ; module d'IA à part, à la demande) |
 | Ouverture | < 2 s | 0,1 s ✔, mais ~27 s la toute première fois (antivirus) |
-| Logo ~1 000 × 1 000 | aperçu < 1 s | **1,8 s** ✘ (à accélérer) |
-| Illustration 735 × 1 002 (lissage moyen) | — | 3,8 s, 5 860 formes, SVG de 2,8 Mo (0.4 : 4,2 s, 7 460 formes, 3,2 Mo) |
-| Taille des exports | taille d'origine | **exacte** (735 × 1 002 px vérifiés sur PNG et SVG) ✔ |
+| Logo ~1 000 × 1 000 | aperçu < 1 s | **1,7 s** pour 736 × 736 ✘ (à accélérer) |
+| Illustration 735 × 1 002 (lissage moyen) | — | 8,1 s, 9 866 formes, SVG de 6,6 Mo (0.6 : 3,8 s, 5 860 formes, 2,8 Mo, mais moins fidèle : 2,5 % de points nettement faux contre 1,3 %) |
+| Taille des exports | taille d'origine, PNG jusqu'à × 4 | **exacte** (735 × 1 002 px → PNG de 2 940 × 4 008) ✔ |
 
 - **IA mesurée sur un seul PC** (RTX 4060) : 1,3 à 3,8 s par image avec la carte graphique ; **23 s** pour le logo 736 × 736 sur le processeur seul (i7 8 cœurs). Sur un vrai PC modeste, le temps n'a pas été mesuré : sans carte graphique, compter probablement bien plus.
 - **Version Mac** : construite avec Codemagic, pour puce Apple seulement. Les mesures de ce tableau viennent de Windows ; le module d'IA n'a pas encore été vérifié sur Mac.
 - Ligne de commande : l'option `--ia` n'a pas été essayée depuis la ligne de commande (elle utilise le même code que la fenêtre, essayé, mais le module n'était pas installé sur l'ordinateur d'essai).
 - Le choix automatique *aplats / illustration* n'a été réglé que sur deux images. Il sera vérifié sur la série d'essais de 20 images.
-- Le fond de l'image est gardé (il n'est pas encore rendu transparent) : l'option « retirer le fond » vient à l'étape 2.
+- **Fond** : seuls les fonds unis ou en dégradé régulier sont retirés. Un décor ou une photo reste. Un halo très doux qui se fond dans un fond blanc est coupé net : son bord clair se voit sur un tissu sombre.
 - Les traits et la palette des illustrations ont été réglés sur **une seule image d'anime**, aux traits doux : à vérifier sur des images aux traits noirs francs (série d'essais).
-- Avec le lissage *Moyen*, la bouche de l'image d'essai est simplifiée en deux petits traits ; *Faible* garde mieux sa forme.
+- Avec le lissage *Fort*, la bouche de l'image d'essai est simplifiée en deux petits traits ; *Moyen* et *Faible* gardent sa forme.
 - Pas encore d'aperçu sur t-shirt, d'alerte « détails trop fins », ni de version anglaise.
-- Le fond est exporté tel quel dans le PNG : tant que le retrait du fond n'existe pas, un fond blanc ou gris s'imprimera.
 - Les photos ne sont pas le but de l'application : elles perdent leur réalisme une fois vectorisées.
 
 ---
@@ -215,7 +225,7 @@ Pour essayer la ligne de commande sans installer : `cargo run --release --bin ve
 
 ### Banc d'essai (sans fenêtre)
 
-Il trace une image avec plusieurs jeux de réglages et fabrique une planche de comparaison : vue entière et zone agrandie à 800 %.
+Il trace une image avec plusieurs jeux de réglages et fabrique une planche de comparaison : vue entière et zone agrandie à 800 %. Il mesure aussi l'écart de couleur avec l'original (à lire avec `fond=garder`).
 
 ```sh
 cd src-tauri
@@ -234,7 +244,9 @@ cargo run --release --example banc -- ../essais/sorties ../essais/etalons/file-2
 | `src-tauri/src/moteur.rs` | Préparation de l'image, choix de la méthode, appel de VTracer |
 | `src-tauri/src/couleurs.rs` | Réduction des couleurs en Lab, retrait des couleurs de bord, lissage des contours |
 | `src-tauri/src/traits.rs` | Traits de contour des illustrations : repérage, effacement, couche à part |
-| `src-tauri/src/export.rs` | Exports SVG, PNG et PDF à la taille d'origine |
+| `src-tauri/src/fond.rs` | Retrait du fond (avec ses essais automatiques : `cargo test --lib`) |
+| `src-tauri/src/lignes.rs` | Calculs répartis sur les cœurs du processeur |
+| `src-tauri/src/export.rs` | Exports SVG, PDF et PNG (agrandi ou non) |
 | `src-tauri/src/ia.rs` | Module d'IA : téléchargement vérifié, détection du PC, profils, agrandissement |
 | `src-tauri/src/lib.rs` | Commandes appelées par la fenêtre (tracer, enregistrer), tracé avec IA commun à la fenêtre et à la ligne de commande |
 | `src-tauri/src/bin/cli.rs` | Ligne de commande `vectorisateur-cli` |

@@ -1,4 +1,5 @@
-//! Exports à la taille d'origine de l'image déposée : SVG, PNG et PDF.
+//! Exports SVG, PNG et PDF. Le SVG et le PDF gardent la taille de l'image déposée ;
+//! le PNG peut être plus grand (×2, ×4), redessiné net depuis le tracé.
 //! (Décision du 2026-12-19 : pas de largeur de tirage, on garde les
 //! dimensions de l'image de départ.)
 
@@ -18,20 +19,26 @@ pub fn svg(svg: &str) -> Result<Vec<u8>, String> {
     Ok(svg.as_bytes().to_vec())
 }
 
-/// PNG aux dimensions de l'image d'origine, fond transparent là où il n'y a pas de dessin.
-pub fn png(svg: &str) -> Result<Vec<u8>, String> {
+/// Plus grand côté permis pour un PNG agrandi.
+const COTE_MAX: f32 = 8000.0;
+
+/// PNG `echelle` fois plus grand que l'image d'origine (1, 2 ou 4), fond transparent là où il n'y a pas de dessin.
+pub fn png(svg: &str, echelle: u32) -> Result<Vec<u8>, String> {
     let t = arbre(svg)?;
-    let lp = t.size().width().round().max(1.0) as u32;
-    let hp = t.size().height().round().max(1.0) as u32;
+    let (l, h) = (t.size().width(), t.size().height());
+    // Jamais plus petit que l'original, même s'il dépasse déjà la limite.
+    let e = (echelle.max(1) as f32).min((COTE_MAX / l.max(h)).max(1.0));
+    let lp = (l * e).round().max(1.0) as u32;
+    let hp = (h * e).round().max(1.0) as u32;
     let mut pix = resvg::tiny_skia::Pixmap::new(lp, hp).ok_or("Taille d'image trop grande")?;
     resvg::render(
         &t,
-        resvg::tiny_skia::Transform::identity(),
+        resvg::tiny_skia::Transform::from_scale(lp as f32 / l, hp as f32 / h),
         &mut pix.as_mut(),
     );
 
     // tiny-skia garde les couleurs « prémultipliées » : on les remet en couleurs normales.
-    let mut rgba = Vec::with_capacity((lp * hp * 4) as usize);
+    let mut rgba = Vec::with_capacity(lp as usize * hp as usize * 4);
     for p in pix.pixels() {
         let c = p.demultiply();
         rgba.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);

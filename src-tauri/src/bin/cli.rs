@@ -19,8 +19,14 @@ avec * (par exemple *.jpg).
 
 Options :
   -f, --format FORMATS     svg, png ou pdf ; plusieurs séparés par des virgules
-                           (par défaut : svg). Taille de l'image d'origine.
+                           (par défaut : svg).
   -o, --sortie DOSSIER     Dossier où enregistrer (par défaut : à côté de l'image).
+      --fond CHOIX         retirer (par défaut) : le dessin n'a pas de fond ;
+                           trous : retire aussi les zones de la couleur du fond
+                           enfermées dans le dessin ; garder : laisse le fond.
+      --taille N           PNG 1, 2 ou 4 fois plus grand que l'image, redessiné net
+                           (par défaut : 4 ; 8000 pixels de côté au plus). Le SVG
+                           et le PDF gardent la taille de l'image d'origine.
   -l, --lissage NIVEAU     faible, moyen ou fort (par défaut : moyen).
   -r, --retirer COULEURS   Couleurs à retirer, séparées par des virgules,
                            par exemple \"#da2221,#f1f1f1\". Leurs zones prennent
@@ -46,6 +52,8 @@ struct Options {
     formats: Vec<String>,
     sortie: Option<PathBuf>,
     niveau: u8,
+    fond: String,
+    taille: u32,
     retirees: Vec<String>,
     lister: bool,
     ia: Option<ia::Modele>,
@@ -59,6 +67,8 @@ fn lire_options() -> Result<Option<Options>, String> {
         formats: vec!["svg".into()],
         sortie: None,
         niveau: 2,
+        fond: "retirer".into(),
+        taille: 4,
         retirees: Vec::new(),
         lister: false,
         ia: None,
@@ -120,6 +130,24 @@ fn lire_options() -> Result<Option<Options>, String> {
                             "Lissage inconnu : « {v} » (faible, moyen ou fort)."
                         ))
                     }
+                }
+            }
+            "--fond" => {
+                o.fond = valeur(&nom)?.to_lowercase();
+                if !["retirer", "trous", "garder"].contains(&o.fond.as_str()) {
+                    return Err(format!(
+                        "Choix de fond inconnu : « {} » (retirer, trous ou garder).",
+                        o.fond
+                    ));
+                }
+            }
+            "--taille" => {
+                let v = valeur(&nom)?;
+                o.taille = match v.trim_start_matches(['x', '×']) {
+                    "1" => 1,
+                    "2" => 2,
+                    "4" => 4,
+                    _ => return Err(format!("Taille inconnue : « {v} » (1, 2 ou 4).")),
                 }
             }
             "-r" | "--retirer" => {
@@ -254,6 +282,7 @@ fn traiter(image: &Path, o: &Options, dossier_ia: &Path) -> Result<(), String> {
     let octets = std::fs::read(image).map_err(|e| format!("lecture impossible ({e})"))?;
     let mut reglages = Reglages::niveau(o.niveau);
     reglages.retirees = o.retirees.clone();
+    reglages.fond = o.fond.clone();
     let r = vectoriser_image(&octets, &reglages, o.ia, o.econome, dossier_ia)?;
 
     let couleurs = if r.palette.is_empty() {
@@ -284,6 +313,12 @@ fn traiter(image: &Path, o: &Options, dossier_ia: &Path) -> Result<(), String> {
         }
     );
 
+    if r.fond == "complexe" {
+        println!(
+            "  fond gardé : les bords de l'image n'ont pas de couleur dominante (décor ou photo)"
+        );
+    }
+
     if o.lister {
         for p in &r.palette {
             println!(
@@ -308,7 +343,7 @@ fn traiter(image: &Path, o: &Options, dossier_ia: &Path) -> Result<(), String> {
         .unwrap_or_else(|| "dessin".into());
     for f in &o.formats {
         let contenu = match f.as_str() {
-            "png" => export::png(&r.svg)?,
+            "png" => export::png(&r.svg, o.taille)?,
             "pdf" => export::pdf(&r.svg)?,
             _ => export::svg(&r.svg)?,
         };

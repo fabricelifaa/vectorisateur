@@ -24,24 +24,21 @@ fn filtre(v: &[f32], l: usize, h: usize, rayon: usize, max: bool) -> Vec<f32> {
     let pire = if max { f32::MIN } else { f32::MAX };
     let choisir = |a: f32, b: f32| if max { a.max(b) } else { a.min(b) };
     let mut tmp = vec![pire; v.len()];
-    for y in 0..h {
+    crate::lignes::remplir(&mut tmp, l, |y, sortie| {
         let ligne = &v[y * l..(y + 1) * l];
-        for x in 0..l {
+        for (x, s) in sortie.iter_mut().enumerate() {
             let (a, b) = (x.saturating_sub(rayon), (x + rayon).min(l - 1));
-            tmp[y * l + x] = ligne[a..=b].iter().fold(pire, |m, &q| choisir(m, q));
+            *s = ligne[a..=b].iter().fold(pire, |m, &q| choisir(m, q));
         }
-    }
+    });
     let mut out = vec![pire; v.len()];
-    for x in 0..l {
-        for y in 0..h {
-            let (a, b) = (y.saturating_sub(rayon), (y + rayon).min(h - 1));
-            let mut m = pire;
-            for yy in a..=b {
-                m = choisir(m, tmp[yy * l + x]);
+    crate::lignes::remplir(&mut out, l, |y, sortie| {
+        for yy in y.saturating_sub(rayon)..=(y + rayon).min(h - 1) {
+            for (s, &q) in sortie.iter_mut().zip(&tmp[yy * l..(yy + 1) * l]) {
+                *s = choisir(*s, q);
             }
-            out[y * l + x] = m;
         }
-    }
+    });
     out
 }
 

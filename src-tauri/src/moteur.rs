@@ -16,6 +16,13 @@ use std::time::Instant;
 pub struct Reglages {
     /// Côté visé (en pixels) après agrandissement. 0 = pas d'agrandissement.
     pub cote_cible: u32,
+    /// Illustrations : côté à ne pas dépasser après agrandissement. Plus grand que
+    /// pour les logos : les petits détails (bouche, yeux) y gagnent des bords doux.
+    pub cote_illustration: u32,
+    /// Illustrations : lissage avant tracé, en pixels de l'image d'origine.
+    pub lissage_illustration: f32,
+    /// Illustrations : comme `bilateral_couleur`, plus bas pour garder les nuances de peau.
+    pub bilateral_illustration: f32,
     /// Agrandissement maximal (×).
     pub agrandissement_max: u32,
     /// Lissage avant tracé, en pixels de l'image d'origine (0 = aucun).
@@ -66,12 +73,18 @@ pub struct Reglages {
     /// Couleurs retirées par l'utilisateur (« #rrggbb ») : leurs zones prennent
     /// la couleur restante la plus proche.
     pub retirees: Vec<String>,
+    /// Fond : « retirer » (défaut), « trous » (aussi les zones de la couleur du
+    /// fond enfermées dans le dessin) ou « garder ».
+    pub fond: String,
 }
 
 impl Default for Reglages {
     fn default() -> Self {
         Self {
             cote_cible: 1600,
+            cote_illustration: 3200,
+            lissage_illustration: 0.4,
+            bilateral_illustration: 14.0,
             agrandissement_max: 4,
             lissage: 0.6,
             precision_couleurs: 7,
@@ -88,14 +101,15 @@ impl Default for Reglages {
             bilateral_couleur: 24.0,
             longueur: 4.0,
             palette_illustration: true,
-            couleurs_illustration: 48,
+            couleurs_illustration: 96,
             exposant_illustration: 0.3,
-            fusion_illustration: 3.0,
+            fusion_illustration: 2.5,
             traits: true,
             traits_largeur: 2.0,
             traits_contraste: 25.0,
             contours: 2,
             retirees: Vec::new(),
+            fond: "retirer".into(),
         }
     }
 }
@@ -108,14 +122,21 @@ impl Reglages {
             1 => Self {
                 bilateral: 0,
                 lissage: 0.5,
+                lissage_illustration: 0.35,
                 taches: 1.5,
                 contours: 1,
+                couleurs_illustration: 128,
+                fusion_illustration: 2.0,
                 ..base
             },
             3 => Self {
                 bilateral: 2,
                 bilateral_couleur: 28.0,
                 lissage: 0.7,
+                lissage_illustration: 0.6,
+                bilateral_illustration: 20.0,
+                couleurs_illustration: 64,
+                fusion_illustration: 3.0,
                 taches: 3.0,
                 coins: 90,
                 longueur: 6.0,
@@ -152,6 +173,8 @@ pub struct Resultat {
     pub millisecondes: u128,
     /// Ce que l'IA a fait (vide si elle n'a pas été demandée).
     pub ia: String,
+    /// Ce qui a été fait du fond : « retire », « transparent », « complexe » ou « garde ».
+    pub fond: String,
 }
 
 /// Agrandit et lisse l'image. `deja` = agrandissement déjà fait (par l'IA), 1 sinon.
@@ -191,7 +214,7 @@ pub fn preparer(mut img: RgbaImage, r: &Reglages, deja: u32) -> (RgbaImage, u32)
     let total = deja * facteur;
     let sigma = r.lissage * total as f32;
     if sigma > 0.05 {
-        img = imageops::blur(&img, sigma);
+        img = flou(&img, sigma);
     }
     (img, total)
 }
@@ -224,7 +247,7 @@ pub fn tracer_image(
     // Si l'image a déjà été agrandie (IA), le flou et les taches se règlent
     // par rapport à l'image d'origine.
     let deja = (img.width() / largeur.max(1)).max(1);
-    let (mut prepa, facteur) = preparer(img, r, deja);
+    let (mut prepa, mut facteur) = preparer(img.clone(), r, deja);
     let voisin = if r.zones_unies { facteur * 2 } else { 0 };
     let reduc = |max: usize| Reduction {
         max: max.max(2),
@@ -232,9 +255,8 @@ pub fn tracer_image(
         parasite: r.parasite,
         exposant: 1.0,
     };
-
     // 1. Type d'image : un dessin en aplats se résume à peu de couleurs franches.
-    let palette_aplats = match r.mode.as_str() {
+    let mut palette_aplats = match r.mode.as_str() {
         "illustration" => None,
         mode => {
             let pal = palette(&prepa, &reduc(r.couleurs_max), voisin);
@@ -245,9 +267,48 @@ pub fn tracer_image(
         }
     };
     let aplats = palette_aplats.is_some();
+    if !aplats {
+        // Illustration : préparation plus fine que pour un logo.
+        let cote = largeur.max(hauteur).max(1);
+        let fin = Reglages {
+            cote_cible: (r.cote_illustration / cote).max(1) * cote,
+            lissage: r.lissage_illustration,
+            bilateral_couleur: r.bilateral_illustration,
+            ..r.clone()
+        };
+        (prepa, facteur) = preparer(img, &fin, deja);
+    }
     let (lp, hp) = prepa.dimensions();
-
-    // 2. Illustrations : les traits sombres et fins sont repérés puis effacés de
+    // 2. Fond : rendu transparent, sauf demande contraire.
+    let fond = if r.fond == "garder" {
+        "garde"
+    } else {
+        // Logos : le fond est cherché sur l'image réduite à ses couleurs franches.
+        let reduite = palette_aplats.as_ref().map(|pal| {
+            let mut vue = prepa.clone();
+            appliquer(&mut vue, pal);
+            lisser_contours(&mut vue, (facteur / 2).max(1), r.contours);
+            vue
+        });
+        let trous = r.fond == "trous";
+        match crate::fond::retirer(&mut prepa, reduite.as_ref(), facteur, trous) {
+            crate::fond::Fond::Retire { .. } => {
+                // La couleur du fond n'est proposée que si le dessin l'utilise aussi.
+                if let Some(pal) = &mut palette_aplats {
+                    crate::couleurs::recompter(&prepa, pal);
+                    let premiere = pal[..pal.len().min(1)].to_vec();
+                    pal.retain(|t| t.part() > 0.0005);
+                    if pal.is_empty() {
+                        *pal = premiere;
+                    }
+                }
+                "retire"
+            }
+            crate::fond::Fond::DejaTransparent => "transparent",
+            crate::fond::Fond::Complexe => "complexe",
+        }
+    };
+    // 3. Illustrations : les traits sombres et fins sont repérés puis effacés de
     //    l'image des couleurs ; ils seront tracés à part, par-dessus.
     let traits = if !aplats && r.traits {
         crate::traits::detecter(
@@ -265,24 +326,28 @@ pub fn tracer_image(
     if let Some(t) = &traits {
         crate::traits::effacer(&mut prepa, &t.masque, (facteur as usize / 2).max(1));
     }
-
-    // 3. Palette : chaque point prend la couleur gardée la plus proche, puis les
+    // 4. Palette : chaque point prend la couleur gardée la plus proche, puis les
     //    contours sont lissés.
     let palette_complete = match palette_aplats {
         Some(p) => Some(p),
         // Illustration : tous les points comptent (pas seulement les zones unies,
         // car les dégradés n'en ont presque pas) et aucune couleur n'est retirée
         // comme « mélange de bord » (les nuances de peau en sont).
-        None if r.palette_illustration => Some(palette(
-            &prepa,
-            &Reduction {
-                max: r.couleurs_illustration.max(2),
-                fusion: r.fusion_illustration,
-                parasite: 0.0,
-                exposant: r.exposant_illustration,
-            },
-            0,
-        )),
+        None if r.palette_illustration => {
+            let mut pal = palette(
+                &prepa,
+                &Reduction {
+                    max: r.couleurs_illustration.max(2),
+                    fusion: r.fusion_illustration,
+                    parasite: 0.0,
+                    exposant: r.exposant_illustration,
+                },
+                0,
+            );
+            // Chaque couleur devient la vraie moyenne de ses points (le blanc reste blanc).
+            crate::couleurs::recaler(&prepa, &mut pal);
+            Some(pal)
+        }
         None => None,
     };
     let mut pastilles = Vec::new();
@@ -309,20 +374,34 @@ pub fn tracer_image(
         lisser_contours(&mut prepa, (facteur / 2).max(1), r.contours);
     }
     let couleurs: Vec<String> = gardees.iter().map(|t| t.hex()).collect();
-
-    // 4. Tracé des couleurs, puis des traits par-dessus.
+    // 5. Tracé des couleurs, puis des traits par-dessus.
     let exactes = palette_complete.is_some();
-    let svg = vtracer::convert(vers_vtracer(prepa), config(r, facteur, exactes))?;
+    // Les deux couches sont tracées en même temps.
+    let (svg, svg_traits) = std::thread::scope(|s| {
+        let traits = image_traits.map(|mut it| {
+            let gardees = &gardees;
+            s.spawn(move || {
+                // Chaque trait prend la couleur gardée la plus proche (comme le reste),
+                // puis ses couleurs sont lissées à l'intérieur de sa forme.
+                if !gardees.is_empty() {
+                    appliquer(&mut it, gardees);
+                    crate::couleurs::lisser_dans_formes(&mut it, (facteur / 2).max(1), r.contours);
+                }
+                vtracer::convert(vers_vtracer(it), config(r, facteur, exactes))
+            })
+        });
+        let svg = vtracer::convert(vers_vtracer(prepa), config(r, facteur, exactes));
+        let traits = traits.map(|t| {
+            t.join()
+                .unwrap_or_else(|_| Err("Tracé des traits interrompu".into()))
+        });
+        (svg, traits)
+    });
+    let svg = svg?;
     let mut formes = svg.paths.len();
     let mut texte = svg.to_string();
-    if let Some(mut it) = image_traits {
-        // Chaque trait prend la couleur gardée la plus proche (comme le reste),
-        // puis ses couleurs sont lissées à l'intérieur de sa forme.
-        if !gardees.is_empty() {
-            appliquer(&mut it, &gardees);
-            crate::couleurs::lisser_dans_formes(&mut it, (facteur / 2).max(1), r.contours);
-        }
-        let svg_traits = vtracer::convert(vers_vtracer(it), config(r, facteur, exactes))?;
+    if let Some(svg_traits) = svg_traits {
+        let svg_traits = svg_traits?;
         formes += svg_traits.paths.len();
         let corps = corps_svg(&svg_traits.to_string());
         if let Some(fin) = texte.rfind("</svg>") {
@@ -340,10 +419,19 @@ pub fn tracer_image(
         mode: if aplats { "aplats" } else { "illustration" }.into(),
         millisecondes: debut.elapsed().as_millis(),
         ia: String::new(),
+        fond: fond.into(),
     })
 }
 
-fn vers_vtracer(img: RgbaImage) -> vtracer::ColorImage {
+/// VTracer ne reconnaît la transparence que si elle est assez présente sur cinq
+/// lignes de l'image ; sinon il la peint en noir. Une marge transparente ajoutée à
+/// droite (hors du dessin final) garantit qu'elle est toujours reconnue.
+fn vers_vtracer(mut img: RgbaImage) -> vtracer::ColorImage {
+    if img.pixels().any(|p| p[3] == 0) {
+        let mut large = RgbaImage::new(img.width() + img.width() / 8 + 2, img.height());
+        imageops::replace(&mut large, &img, 0, 0);
+        img = large;
+    }
     let (l, h) = img.dimensions();
     vtracer::ColorImage {
         pixels: img.into_raw(),
@@ -417,8 +505,8 @@ pub fn bilateral(img: &RgbaImage, rayon: i32, sigma_espace: f32, sigma_couleur: 
         .collect();
     let src = img.as_raw();
     let mut sortie = img.clone();
-    let dst: &mut [u8] = &mut sortie;
-    for y in 0..h {
+    crate::lignes::remplir(&mut sortie, l as usize * 4, |y, dst| {
+        let y = y as i32;
         for x in 0..l {
             let i = ((y * l + x) * 4) as usize;
             let c = [src[i] as i32, src[i + 1] as i32, src[i + 2] as i32];
@@ -445,9 +533,47 @@ pub fn bilateral(img: &RgbaImage, rayon: i32, sigma_espace: f32, sigma_couleur: 
                 }
             }
             for n in 0..4 {
-                dst[i + n] = (acc[n] / somme).round().clamp(0.0, 255.0) as u8;
+                dst[x as usize * 4 + n] = (acc[n] / somme).round().clamp(0.0, 255.0) as u8;
             }
         }
-    }
+    });
+    sortie
+}
+
+/// Flou gaussien, en deux passes (lignes puis colonnes).
+fn flou(img: &RgbaImage, sigma: f32) -> RgbaImage {
+    let rayon = (sigma * 3.0).ceil() as usize;
+    let mut poids: Vec<f32> = (0..=2 * rayon)
+        .map(|i| (-(i as f32 - rayon as f32).powi(2) / (2.0 * sigma * sigma)).exp())
+        .collect();
+    let somme: f32 = poids.iter().sum();
+    poids.iter_mut().for_each(|p| *p /= somme);
+    let (l, h) = (img.width() as usize, img.height() as usize);
+    let src = img.as_raw();
+    let mut tmp = vec![0.0f32; src.len()];
+    crate::lignes::remplir(&mut tmp, l * 4, |y, ligne| {
+        for (x, p) in ligne.chunks_exact_mut(4).enumerate() {
+            for (k, w) in poids.iter().enumerate() {
+                let xx = (x + k).saturating_sub(rayon).min(l - 1);
+                let q = &src[(y * l + xx) * 4..][..4];
+                for c in 0..4 {
+                    p[c] += w * q[c] as f32;
+                }
+            }
+        }
+    });
+    let mut sortie = img.clone();
+    crate::lignes::remplir(&mut sortie, l * 4, |y, ligne| {
+        let mut acc = vec![0.0f32; l * 4];
+        for (k, w) in poids.iter().enumerate() {
+            let yy = (y + k).saturating_sub(rayon).min(h - 1);
+            for (a, q) in acc.iter_mut().zip(&tmp[yy * l * 4..][..l * 4]) {
+                *a += w * q;
+            }
+        }
+        for (p, a) in ligne.iter_mut().zip(&acc) {
+            *p = a.round().clamp(0.0, 255.0) as u8;
+        }
+    });
     sortie
 }

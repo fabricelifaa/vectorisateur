@@ -7,7 +7,7 @@ fn main() {
     let svg = fs::read_to_string(&a[0]).unwrap();
     for (ext, octets) in [
         ("svg", export::svg(&svg)),
-        ("png", export::png(&svg)),
+        ("png", export::png(&svg, 4)),
         ("pdf", export::pdf(&svg)),
     ] {
         let o = octets.unwrap();

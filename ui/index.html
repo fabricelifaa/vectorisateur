@@ -10,7 +10,7 @@
   <header>
     <img src="logo.svg" alt="" width="28" height="28">
     <h1>Vectorisateur</h1>
-    <span class="etape">Version d'essai 0.6</span>
+    <span class="etape">Version d'essai 0.7</span>
     <button id="reset" class="bouton secondaire" disabled title="Vider les images et repartir de zéro">↺ Nouvelle image</button>
   </header>
 
@@ -40,11 +40,21 @@
         <dt>Image</dt><dd id="info-taille">—</dd>
         <dt>Type détecté</dt><dd id="info-mode">—</dd>
         <dt>Couleurs</dt><dd id="info-couleurs">—</dd>
+        <dt>Fond</dt><dd id="info-fond">—</dd>
         <dt>Formes</dt><dd id="info-formes">—</dd>
         <dt>Temps du tracé</dt><dd id="info-temps">—</dd>
         <dt>IA</dt><dd id="info-ia">—</dd>
       </dl>
       <p id="message" role="status"></p>
+
+      <label class="champ">Fond de l’image
+        <select id="fond">
+          <option value="retirer">Retiré</option>
+          <option value="trous">Retiré, trous compris</option>
+          <option value="garder">Gardé</option>
+        </select>
+      </label>
+      <p class="aide">« Trous compris » retire aussi les zones de la couleur du fond enfermées dans le dessin (centre d’un O).</p>
 
       <h2>Lissage</h2>
       <div class="segments" role="radiogroup" aria-label="Lissage">
@@ -87,6 +97,13 @@
             <option value="svg">SVG – vectoriel</option>
             <option value="png">PNG – image</option>
             <option value="pdf">PDF – vectoriel</option>
+          </select>
+        </label>
+        <label class="champ" id="champ-echelle" hidden>Taille du PNG
+          <select id="echelle">
+            <option value="4">× 4 – très net</option>
+            <option value="2">× 2</option>
+            <option value="1">Taille d’origine</option>
           </select>
         </label>
         <p id="dimensions" class="aide">—</p>
