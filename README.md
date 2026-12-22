@@ -8,6 +8,7 @@ Petite application Windows gratuite qui transforme une image (logo, dessin, imag
 
 - Tout se passe sur l'ordinateur : **aucune image n'est envoyée sur internet**, pas de compte, pas d'abonnement.
 - Installateur d'environ 2,5 Mo, sans droits d'administrateur.
+- **Application Windows sans certificat** (non signée) : Windows affiche un avertissement à l'installation (voir « Installer »).
 - Windows 10 et 11, 64 bits. Une version Mac est préparée (voir « Version Mac »).
 - Avec une **ligne de commande** (`vectorisateur-cli`) pour traiter des images sans ouvrir la fenêtre.
 
@@ -18,7 +19,7 @@ Petite application Windows gratuite qui transforme une image (logo, dessin, imag
 ## Installer
 
 1. Double-cliquer sur `Vectorisateur_0.6.0_x64-setup.exe` (dossier `livraison`).
-2. Windows affichera sans doute **« Windows a protégé votre ordinateur »** : l'application n'a pas de signature payante. Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
+2. Windows affichera sans doute **« Windows a protégé votre ordinateur »**, avec la mention « Éditeur inconnu » : l'application est **sans certificat** (pas de signature numérique, car elle est payante). Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 
 La toute première ouverture peut prendre une trentaine de secondes : l'antivirus de Windows examine le programme nouveau. Les ouvertures suivantes sont immédiates.
@@ -151,7 +152,7 @@ Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 for
 
 ## Limites connues (version 0.6)
 
-| Point | Objectif du cahier | Mesuré aujourd'hui |
+| Point | Objectif | Mesuré aujourd'hui |
 | --- | --- | --- |
 | Poids de l'installateur | < 15 Mo | **2,5 Mo** ✔ (ligne de commande comprise ; module d'IA à part, à la demande) |
 | Ouverture | < 2 s | 0,1 s ✔, mais ~27 s la toute première fois (antivirus) |
@@ -228,7 +229,6 @@ cargo run --release --example banc -- ../essais/sorties ../essais/etalons/file-2
 | `essais/` | Images d'essai et étalons : **hors suivi git** (images personnelles) |
 | `livraison/` | Installateur à envoyer : hors suivi git |
 | `LICENCES.md` | Licence de chaque brique (aucune GPL) |
-| `Cahier des charges - Vectorisateur v3.md` | Le cahier des charges |
 | `CLAUDE.md` | Consignes et décisions du projet |
 
 ### Briques principales
