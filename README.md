@@ -4,12 +4,14 @@
 
 <h1 align="center">Vectorisateur</h1>
 
-Petite application Windows gratuite qui transforme une image (logo, dessin, image d'anime) en **dessin vectoriel**, net à n'importe quelle taille.
+Petite application gratuite pour **Windows et Mac** qui transforme une image (logo, dessin, image d'anime) en **dessin vectoriel**, net à n'importe quelle taille.
 
 - Tout se passe sur l'ordinateur : **aucune image n'est envoyée sur internet**, pas de compte, pas d'abonnement.
 - Installateur d'environ 2,5 Mo, sans droits d'administrateur.
 - **Application Windows sans certificat** (non signée) : Windows affiche un avertissement à l'installation (voir « Installer »).
-- Windows 10 et 11, 64 bits. Une version Mac est préparée (voir « Version Mac »).
+- **Windows** 10 et 11, 64 bits.
+- **macOS**, Mac à puce Apple (M1 et suivants) : voir « Version Mac ».
+- **Téléchargement** : [page des versions](https://github.com/fabricelifaa/vectorisateur/releases), `.exe` pour Windows, `.dmg` pour Mac.
 - Avec une **ligne de commande** (`vectorisateur-cli`) pour traiter des images sans ouvrir la fenêtre.
 
 > Version actuelle : **0.6 (version d'essai)**. Tracé, choix du lissage, choix des couleurs (pastilles), ligne de commande, agrandissement par IA (module optionnel) et exports SVG, PNG et PDF à la taille de l'image d'origine fonctionnent. Le retrait du fond et l'aperçu sur t-shirt arrivent dans les étapes suivantes.
@@ -18,7 +20,9 @@ Petite application Windows gratuite qui transforme une image (logo, dessin, imag
 
 ## Installer
 
-1. Double-cliquer sur `Vectorisateur_0.6.0_x64-setup.exe` (dossier `livraison`).
+Sur Mac, voir « Version Mac ». Sur Windows :
+
+1. Télécharger `Vectorisateur_0.6.0_x64-setup.exe` depuis la [page des versions](https://github.com/fabricelifaa/vectorisateur/releases), puis double-cliquer dessus.
 2. Windows affichera sans doute **« Windows a protégé votre ordinateur »**, avec la mention « Éditeur inconnu » : l'application est **sans certificat** (pas de signature numérique, car elle est payante). Cliquer sur **« Informations complémentaires »**, puis **« Exécuter quand même »**.
 3. L'application apparaît dans le menu Démarrer sous le nom **Vectorisateur**.
 
@@ -110,7 +114,13 @@ vectorisateur-cli --aide                            # toutes les options
 
 ## Version Mac (MacBook)
 
-**Préparée, mais pas encore construite ni essayée.** Une application Mac ne peut être fabriquée que sur un Mac (outils d'Apple). Le code est prêt :
+**Disponible** pour les Mac à puce Apple (M1 et suivants). Elle ne fonctionne pas sur les Mac Intel.
+
+1. Télécharger `Vectorisateur_0.6.0_aarch64.dmg` depuis la [page des versions](https://github.com/fabricelifaa/vectorisateur/releases).
+2. L'ouvrir, puis glisser **Vectorisateur** dans le dossier **Applications**.
+3. À la première ouverture, macOS la bloque, car elle n'a pas de signature Apple payante : aller dans **Réglages Système → Confidentialité et sécurité**, puis cliquer sur **« Ouvrir quand même »** (une seule fois).
+
+Ce qu'elle contient :
 
 - même fenêtre, même moteur, mêmes exports ;
 - module d'IA : versions Mac officielles des deux modèles (programmes « universels », puces Apple M1, M2… et Mac Intel), empreintes vérifiées comme sous Windows ;
@@ -169,7 +179,7 @@ Exemple mesuré sur un logo 3 couleurs de 736 × 736 pixels : 3 couleurs, 66 for
 | Taille des exports | taille d'origine | **exacte** (735 × 1 002 px vérifiés sur PNG et SVG) ✔ |
 
 - **IA mesurée sur un seul PC** (RTX 4060) : 1,3 à 3,8 s par image avec la carte graphique ; **23 s** pour le logo 736 × 736 sur le processeur seul (i7 8 cœurs). Sur un vrai PC modeste, le temps n'a pas été mesuré : sans carte graphique, compter probablement bien plus.
-- **Version Mac : ni construite ni essayée** (il faut un Mac). Le module d'IA pour Mac n'a pas été lancé une seule fois.
+- **Version Mac** : construite avec Codemagic, pour puce Apple seulement. Les mesures de ce tableau viennent de Windows ; le module d'IA n'a pas encore été vérifié sur Mac.
 - Ligne de commande : l'option `--ia` n'a pas été essayée depuis la ligne de commande (elle utilise le même code que la fenêtre, essayé, mais le module n'était pas installé sur l'ordinateur d'essai).
 - Le choix automatique *aplats / illustration* n'a été réglé que sur deux images. Il sera vérifié sur la série d'essais de 20 images.
 - Le fond de l'image est gardé (il n'est pas encore rendu transparent) : l'option « retirer le fond » vient à l'étape 2.
